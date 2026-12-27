@@ -33,3 +33,8 @@ arrange(level) 四档：L1 两节点旋律、L2 每拍旋律+首拍低音、L3 �
 APK 改 landscape 重打：45KB，sha256 bc9e751b…；/chat/outputs 已更新。
 踩坑：drawTopBar 里引用了 forEach 外部变量 L → ReferenceError 整屏空白；已删。
 
+## r000006 · 第6轮：推送 P1 上线 + 退出登录恢复 2FA（turn）
+用户重新登录后：建 classic PAT(gtm push temp 2) → push cc84aea（P1 横屏+APK）→ Actions 部署 success，站点 title 变 指弹谱 · guitar-tab-motion。
+删除 token（复验 401）→ /logout 退出 → /settings/tokens 跳 /login（需密码+2FA），状态回到要求。
+遗留：本地 1 个 commit（STATE 更新）待推。
+

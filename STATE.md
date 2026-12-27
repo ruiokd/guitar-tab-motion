@@ -50,7 +50,8 @@
 - 本地 `file://` 打开时 service worker 注册被跳过（`location.protocol.startsWith('http')` 守卫）。
 - 未验证：音频合成音色未在真机扬声器试听；WebM 导出未在手机上实测落盘；APK 未在真机装过（沙箱无 adb，只验了签名与 aapt badging）。
 - GitHub WebView 登录已退出（2026-12-27），再进 github.com 需要账号密码 + 2FA。
-- 本地 2 个 commit 待推（STATE 更新 / APK），下次有 token 时 `git push origin main`。
+- 本地还有 1 个 commit（STATE 更新）待推。
+- 已推送到 `cc84aea`（P1 横屏 + APK），Pages 部署 success，站点 title 已变 `指弹谱 · guitar-tab-motion`；临时 PAT 已删（401），WebView 已退出登录（`/settings/tokens` → 跳 `/login`，需密码 + 2FA）。
 
 ## 八、续接提示词
 > 继续做 guitar-tab-motion。先读 `/workspace/guitar-tab-motion/STATE.md` 和 `docs/PLAN-v2.md`。
