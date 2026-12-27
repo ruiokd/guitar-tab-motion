@@ -445,8 +445,15 @@ function drawTab(curBar, curBeat, gb) {
         ctx.fillRect(cx - 17, y - 18, 34, 30);
         // 品位数字
         text(String(n.fret), cx, y + 9, `500 28px ${F_NUM}`, isCur ? t.gold : t.ink, 'center');
-        // 左手手指（小字，右上）
-        if (n.finger) text(String(n.finger), cx + 16, y - 12, `italic 400 13px ${F_NUM}`, t.jade, 'left');
+        // 左手手指：圆圈徽记（①②③④），紧贴品位数字左上
+        if (n.finger) {
+          const fx = cx - 21, fy = y - 15;
+          ctx.beginPath(); ctx.arc(fx, fy, 10, 0, Math.PI * 2);
+          ctx.fillStyle = themeName === 'ink' ? 'rgba(143,166,163,0.16)' : 'rgba(111,133,130,0.14)';
+          ctx.fill();
+          ctx.strokeStyle = t.jade; ctx.lineWidth = 1.2; ctx.stroke();
+          text(String(n.finger), fx, fy + 4.4, `600 13px ${F_NUM}`, t.jade, 'center');
+        }
         // 右手拨弦字母（下方）
         if (n.rh) text(n.rh, cx - 22, y + 8, `italic 400 14px ${F_NUM}`, t.dim, 'right');
         // 技巧记号
@@ -462,6 +469,17 @@ function drawTab(curBar, curBeat, gb) {
     }
     ctx.restore();
   });
+
+  // 左手手指图例（①=食指 ②=中指 ③=无名指 ④=小指）
+  const FINGER_NAMES = ['', '食指', '中指', '无名指', '小指'];
+  let flx = 70;
+  for (let f = 1; f <= 4; f++) {
+    ctx.beginPath(); ctx.arc(flx + 10, yBot + 112, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = t.jade; ctx.lineWidth = 1.2; ctx.stroke();
+    text(String(f), flx + 10, yBot + 116.4, `600 13px ${F_NUM}`, t.jade, 'center');
+    text(FINGER_NAMES[f], flx + 26, yBot + 117, `400 15px ${F_SERIF}`, t.faint);
+    flx += 96;
+  }
 
   // 金缮游标
   const cxb = TAB.x0 + (curBar - first) * (TAB.barW + TAB.gap) + TAB.barW * (curBeat + 0.5) / beatsPerBar;
