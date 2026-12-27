@@ -37,10 +37,16 @@ jobs:
           done
           ls -l scores
 
+      - name: Publish scores into Pages dir
+        run: |
+          # Pages 只发布 web/，把谱面复制一份过去，手机就能直接点链接下载
+          mkdir -p web/scores
+          cp -f scores/*.json web/scores/ 2>/dev/null || echo "没有新谱面可复制"
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add scores
+          git add scores web/scores
           git diff --cached --quiet || git commit -m "scores: transcribe inbox ($(date -u +%Y-%m-%dT%H:%MZ))"
           git push

@@ -64,6 +64,9 @@ App → `＋ 导入` → `扒谱服务地址` 填 `http://<内网IP>:8000` → �
 python3 server/transcribe.py song.mp3 -o scores/song.json [--demucs]
 ```
 
+谱面产出后会同时复制到 `web/scores/`，随 Pages 一起发布，手机直接点链接就能下：
+`https://ruiokd.github.io/guitar-tab-motion/scores/<名字>.json`（`Transcribe inbox` 跑完会由 `workflow_run` 接力触发一次 `Deploy Pages`）
+
 ## 跑起来
 
 ```bash

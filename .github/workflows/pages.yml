@@ -3,6 +3,9 @@ name: Deploy Pages
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: ["Transcribe inbox"]   # Actions 用 GITHUB_TOKEN 推的 commit 不会触发 push 事件，得靠这个接力
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +20,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
