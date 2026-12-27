@@ -14,3 +14,9 @@ token 用完立刻在 Settings→Tokens 删除，API 复验 401。
 复盘要点：撤走的是沙箱凭证；应用内 WebView 的 cookie 会话仍在（ruiokd），github.com/login 会直接跳 dashboard。
 遗留：本地 1 个 commit（STATE 更新）未推；下次有 token 再 push。
 
+## r000003 · 第3轮：离线 APK + 退出 GitHub 登录（turn）
+APK 出炉：android/ 无 Gradle 工程（aapt+javac+dx+apksigner），assets/index.html 复用 web/index.html。
+产物 dist/guitar-tab-motion.apk 41KB，minSdk21/target33，无任何权限，v1+v2+v3 签名，sha256 62af6b0d...
+GitHub WebView 已退出登录（github.com 显示营销页），再进需 2FA。
+待办：2 个本地 commit 未推。
+

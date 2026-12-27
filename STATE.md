@@ -13,7 +13,8 @@
 - 步骤 3 ✅ 已上线：3 个 commit 推到 `ruiokd/guitar-tab-motion`，Pages（Actions 方式）构建成功，https://ruiokd.github.io/guitar-tab-motion/ 返回 200；临时 classic PAT 已删除（验证 401）
 - 步骤 4 ⬜ M2：接 alphaTab，读 `.gp3/.gp4/.gp5/.gpx/.musicxml/.mxl/.atex`
 - 步骤 5 ⬜ M3：扒谱后端（Demucs htdemucs_6s → Basic Pitch → Viterbi 指法 → score.json）
-- 步骤 6 ⬜ M4：1080×1920 60fps 成片导出 + Capacitor 壳出 APK
+- 步骤 6 🟡 APK ✅ 已出：`dist/guitar-tab-motion.apk`（41KB，无权限，离线 WebView 壳，竖屏锁定）；构建脚本 `android/build_apk.sh`（aapt+javac+dx+apksigner，无 Gradle）
+- 步骤 7 ⬜ M4：1080×1920 60fps 成片导出
 
 ## 三、当前规模
 `web/index.html` 约 560 行（渲染 + 音频 + 录制全在里面）；其余为配置/文档，无构建链、无 npm 依赖。
@@ -43,7 +44,9 @@
 - 应用内浏览器不能跑 `.app.html`（WebView 版本低于 152），也不支持截图落盘 → 视觉验证用 `/workspace/.pw/chrome-linux/chrome --headless=new --disable-dev-shm-usage --user-data-dir=/tmp/chrN --screenshot`。
 - Chrome headless 桌面最小窗口约 500px，窄屏要看真实宽度得在 WebView 里量 `getBoundingClientRect()`。
 - 本地 `file://` 打开时 service worker 注册被跳过（`location.protocol.startsWith('http')` 守卫）。
-- 未验证：音频合成音色未在真机扬声器试听；WebM 导出未在手机上实测落盘。
+- 未验证：音频合成音色未在真机扬声器试听；WebM 导出未在手机上实测落盘；APK 未在真机装过（沙箱无 adb，只验了签名与 aapt badging）。
+- GitHub WebView 登录已退出（2026-12-27），再进 github.com 需要账号密码 + 2FA。
+- 本地 2 个 commit 待推（STATE 更新 / APK），下次有 token 时 `git push origin main`。
 
 ## 八、续接提示词
 > 继续做 guitar-tab-motion。先读 `/workspace/guitar-tab-motion/STATE.md`。

@@ -13,6 +13,16 @@
 - 交互：点谱面任意拍跳转
 - 导出：canvas + 音频轨录成 WebM（手机浏览器直接下载）
 
+## 手机安装（APK）
+
+`dist/guitar-tab-motion.apk`（约 41 KB，v1+v2+v3 签名，minSdk 21 / targetSdk 33，**不申请任何权限**，全离线）。
+
+```bash
+bash android/build_apk.sh     # 重新构建 → dist/guitar-tab-motion.apk
+```
+
+壳子是 `android/src/com/littlecodesauce/guitartab/MainActivity.java`：一个 WebView 加载 `assets/index.html`（就是 `web/index.html` 同一份文件），竖屏锁定、深色状态栏、不缩放。包名 `com.littlecodesauce.guitartab`，桌面名「指弹谱」。
+
 ## 跑起来
 
 ```bash
@@ -29,6 +39,8 @@ web/                    # 纯静态前端（Pages 根）
   index.html            # M1 渲染器，单文件零依赖
 shared/score.schema.json # 谱面数据契约（score.json）
 server/                 # 音频扒谱后端（M3，可选）
+android/                # 离线 APK 工程（无 Gradle：aapt+javac+dx+apksigner）
+dist/                   # 构建产物 guitar-tab-motion.apk
 docs/                   # 截图与设计记录
 .github/workflows/pages.yml # 推 main 自动部署 Pages
 ```
@@ -52,7 +64,8 @@ docs/                   # 截图与设计记录
 - M1 ✅ 渲染器（当前）
 - M2 alphaTab 接入：读 `.gp3/.gp4/.gp5/.gpx/.musicxml/.mxl/.atex`，直接出谱面 + 音频
 - M3 扒谱后端：Demucs(htdemucs_6s) → Basic Pitch → Viterbi 指法 → score.json
-- M4 成片导出：1080×1920 60fps 视频渲染；Capacitor 打包 Android APK
+- M4 成片导出：1080×1920 60fps 视频渲染
+- APK ✅ 离线 WebView 壳已能装（android/ + dist/）
 
 ## 许可
 

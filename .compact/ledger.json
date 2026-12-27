@@ -17,6 +17,15 @@
       "raw": null,
       "state": "open",
       "ts": "2026-12-27 12:38:12"
+    },
+    {
+      "id": "r000003",
+      "kind": "turn",
+      "title": "第3轮：离线 APK + 退出 GitHub 登录",
+      "summary": "APK 出炉：android/ 无 Gradle 工程（aapt+javac+dx+apksigner），assets/index.html 复用 web/index.html。\n产物 dist/guitar-tab-motion.apk 41KB，minSdk21/target33，无任何权限，v1+v2+v3 签名，sha256 62af6b0d...\nGitHub WebView 已退出登录（github.com 显示营销页），再进需 2FA。\n待办：2 个本地 commit 未推。",
+      "raw": null,
+      "state": "open",
+      "ts": "2026-12-27 12:40:28"
     }
   ]
 }
