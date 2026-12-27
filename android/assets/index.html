@@ -96,12 +96,14 @@ body::before{ /* 微光氛围：金 + 青 */
 /* ---------------- 骨架 ---------------- */
 body{display:grid;place-items:center}
 #app{position:relative;z-index:1;width:100%;height:100vh;max-width:1760px;margin:0 auto;
-  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding:16px 20px 18px}
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;
+  padding:calc(16px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px))
+          calc(18px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px))}
 /* 大屏：固定 1440×810 设计尺寸，整体等比缩放，保证任意分辨率下构图一致 */
 body.fit{overflow:hidden}
 body.fit{display:block}
-body.fit #app{position:absolute;left:50%;top:50%;width:1440px;height:810px;max-width:none;margin:0;
-  transform:translate(-50%,-50%) scale(var(--s,1));transform-origin:center center}
+body.fit #app{position:absolute;left:0;top:0;width:1440px;height:810px;max-width:none;margin:0;
+  transform-origin:0 0;transform:scale(var(--s,1))}
 
 /* ---------------- 头部 ---------------- */
 .hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
@@ -1285,16 +1287,28 @@ $('#fileAudio').addEventListener('change', async ev => {
 
 /* ===================== 11b. 视口适配：大屏等比缩放 ===================== */
 function fitViewport() {
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const vv = window.visualViewport;
+  const plain = vv && Math.abs((vv.scale || 1) - 1) < 0.01;
+  const vw = Math.max(1, Math.round(plain ? vv.width : (window.innerWidth || document.documentElement.clientWidth)));
+  const vh = Math.max(1, Math.round(plain ? vv.height : (window.innerHeight || document.documentElement.clientHeight)));
   // 横屏一律等比缩放（1440×810 设计稿），竖屏交给 CSS 流式堆叠
   const landscape = vw >= vh * 1.1;
-  const k = Math.max(0.2, Math.min(2.6, Math.min(vw / 1440, vh / 810)));
   document.body.classList.toggle('fit', landscape);
-  if (landscape) $('#app').style.setProperty('--s', k.toFixed(4));
-  else $('#app').style.removeProperty('--s');
+  const app = $('#app');
+  if (!landscape) {
+    app.style.removeProperty('--s'); app.style.removeProperty('width'); app.style.removeProperty('height');
+    return;
+  }
+  const k = Math.max(0.2, Math.min(2.6, Math.min(vw / 1440, vh / 810)));
+  // 逻辑尺寸 = 视口 / k：整屏铺满，永不留黑边；超宽屏多出来的宽度交给栅格
+  app.style.setProperty('--s', k.toFixed(4));
+  app.style.width = (vw / k).toFixed(1) + 'px';
+  app.style.height = (vh / k).toFixed(1) + 'px';
 }
 window.addEventListener('resize', fitViewport);
-fitViewport();
+window.addEventListener('orientationchange', () => setTimeout(fitViewport, 140));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fitViewport);
+fitViewport(); setTimeout(fitViewport, 60);
 
 /* ===================== 12. 启动 ===================== */
 buildFretboard();

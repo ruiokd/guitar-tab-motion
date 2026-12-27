@@ -21,10 +21,11 @@
 - 步骤 6 🟡 APK ✅ 已出：`dist/guitar-tab-motion.apk`（41KB，无权限，离线 WebView 壳，竖屏锁定）；构建脚本 `android/build_apk.sh`（aapt+javac+dx+apksigner，无 Gradle）
 - 步骤 7 ⬜ M4：1080×1920 60fps 成片导出
 
+- 步骤 4d ✅ 真机「黑边 / 上下被切」修复（2026-12-27）：`fitViewport()` 改成「逻辑尺寸 = 视口 / k」（k=min(vw/1440, vh/810)），`#app` 绝对定位贴左上再 scale，超宽屏(20:9)多出来的宽度交给栅格，不再左右留黑；`#app` padding 加 `env(safe-area-inset-*)`；APK 壳 `MainActivity` 打开 `setUseWideViewPort(true)` 并按 `WindowInsets` 给 WebView 加内边距（Android 15 强制 edge-to-edge 时状态栏/导航栏/刘海不再压住顶栏走带）；APK 版本 1.2 (versionCode 2)，70KB
 - 步骤 4c ✅ v4 玻璃暗色界面（2026-12-27）：`web/index.html` 整体重写为 DOM + SVG（不再是画布），1440×810 设计稿 + 横屏等比缩放；玻璃拟物卡 / 和弦图随把位 / 发光音符徽章 / 指板看板（品丝·珍珠品记·把位虚框）/ 波形 + 32 小节刻度 + A-B 循环底纹 / WebAudio 拨弦与节拍器 / 弹层（档位·调音器·导入）/ 深链 `?bar=&theme=&play=`。规范与验收见 `docs/设计稿-v4-玻璃暗色界面.md`；截图 `docs/v4-墨夜.png`、`v4-宣纸.png`、`v4-1080p.png`；亮色皮肤 = 水墨留白 · 温润玉石（宣纸底 + 远山 <svg class="mountains">、青白玉玻璃卡、朱砂印章、青玉/暖珀/黛青/朱砂 指法色、紫檀指板、青玉播放键与波形；整页亮度 230，暗色 58 不动）；旧画布版存 `legacy/v3-canvas-1920.html`；APK 重打 66KB
 
 ## 三、当前规模
-`web/index.html` 约 1030 行（CSS 变量 + 布局 + 渲染 + 音频，全在一个文件里）；`web/js/{model,importers,ocr}.js` 仍是数据层依赖（缺失时有兜底常量，页面不会白屏）；无构建链、无 npm 依赖。
+`web/index.html` 约 1120 行（CSS 变量 + 布局 + 渲染 + 音频，全在一个文件里）；`web/js/{model,importers,ocr}.js` 仍是数据层依赖（缺失时有兜底常量，页面不会白屏）；无构建链、无 npm 依赖。
 
 ## 四、不能破坏的架构铁律
 1. 渲染层零依赖：单文件、纯 Canvas 2D，不引外部字体/图片/音频，断网也能开。

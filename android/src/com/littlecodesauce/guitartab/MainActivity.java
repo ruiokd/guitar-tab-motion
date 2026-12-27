@@ -6,6 +6,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -36,6 +37,8 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(false);
+        s.setUseWideViewPort(true);          // 认 <meta name="viewport">，别按 980px 兜底
+        s.setLoadWithOverviewMode(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
@@ -47,6 +50,15 @@ public class MainActivity extends Activity {
 
         web.setBackgroundColor(BG);
         web.setWebViewClient(new WebViewClient());
+        // 把状态栏 / 导航栏 / 刘海让出来：WebView 内边距 = 系统窗口 insets（Android 15 强制 edge-to-edge 时必需）
+        web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return insets;
+            }
+        });
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setKeepScreenOn(true);
 
