@@ -145,6 +145,15 @@
       "raw": null,
       "state": "open",
       "ts": "2026-12-27 19:46:23"
+    },
+    {
+      "id": "r000015",
+      "kind": "turn",
+      "title": "第15轮：内置扒谱（端上 YIN）+ 从链接导入 + APK 1.5",
+      "summary": "- web/js/transcribe.js：YIN 基频→midi→分段→IOI 估拍→量化→assignFrets+指法；node 自测 12/12 音、beat=0.5s(120BPM)\n- 音频扒谱不再要地址：无 gtm_server 走内置；有地址才 POST 给 basic-pitch 服务\n- 设置弹层加「从链接导入谱面」（scores/x.json 贴地址即导入），地址框贴谱面链接会自动转填；?score=<url> 深链\n- web/scores/demo.json 示例；sw.js 升 gtm-v2 + 网络优先\n- APK 1.5 / code 5，78KB",
+      "raw": null,
+      "state": "open",
+      "ts": "2026-12-27 19:54:35"
     }
   ]
 }

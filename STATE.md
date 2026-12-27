@@ -15,7 +15,7 @@
 | 界面 | `web/index.html` 单文件（DOM + SVG，约 1120 行）：1440×810 设计稿 + 横屏撑满视口；四小节卡 / 和弦图随把位 / 发光指法徽章 / 指板看板 / 波形 + 32 小节刻度 / 走带 / 设置·调音器弹层 / 深链 | ✅ |
 | 双主题 | 暗色「墨夜」玻璃拟物金铜；亮色「水墨留白 + 温润玉石」（宣纸底 + 远山 SVG、青白玉卡、朱砂印章、青玉/暖珀/黛青/朱砂 指法色、紫檀指板、青玉播放键与波形） | ✅ |
 | 数据层 | `web/js/model.js`（score 模型 + L1–L4 arrange + SHAPES）、`importers.js`（MusicXML/MIDI/ASCII/JSON）、`ocr.js`（纯前端六线谱识别）、`shared/score.schema.json` | ✅ |
-| 音频 | WebAudio 内置拨弦（triangle + 八度泛音 + lowpass）、节拍器方波、调音器六弦试听；`server/app.py` + `transcribe.py`（basic-pitch，`--demucs` 可选） | 🟡 服务端代码写就，沙箱未跑 |
+| 音频 | **内置扒谱 `web/js/transcribe.js`**（YIN 基频 + 中值平滑 + 分段 + IOI 拍点估计 + 量化 + assignFrets；node 自测 12/12 音、beat 0.5s=120BPM 全对）；WebAudio 内置拨弦（triangle + 八度泛音 + lowpass）、节拍器方波、调音器六弦试听；`server/app.py` + `transcribe.py`（basic-pitch，`--demucs` 可选） | 🟡 服务端代码写就，沙箱未跑 |
 | 手机壳 | `android/`（WebView 壳，无 Gradle，aapt+javac+dx）：沉浸式全屏 + 容器吃 insets + 刘海安全区；`onShowFileChooser` 导入；`INTERNET` + cleartext 供局域网扒谱 | ✅ 1.4 / code 4，70 KB |
 | CI | `pages.yml`（push + `workflow_run` 接力部署 web/）、`transcribe.yml`（inbox/** → scores/ + web/scores/ → commit） | ✅ 最近两次部署 success |
 | 文档 | `README.md`、`docs/设计稿-v4-玻璃暗色界面.md`（含终版对照 + 视口策略 + 音频链路）、`docs/使用说明-一页.md`、`docs/v4-*.png` 截图 4 张、`docs/横屏稿评审-问题清单与保留项.md`、`legacy/v3-canvas-1920.html` | ✅ |

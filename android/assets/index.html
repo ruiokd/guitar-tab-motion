@@ -629,13 +629,19 @@ body.light .subtitle i{background:linear-gradient(90deg,transparent,rgba(62,130,
   <h4 style="margin-top:12px">导入谱面</h4>
   <button class="act" data-imp="img">图片谱<small>六线谱照片 / 截图（本地识别）</small></button>
   <button class="act" data-imp="score">谱面文件<small>.json .musicxml .mid .txt</small></button>
-  <button class="act" data-imp="audio">音频扒谱<small>需先填扒谱服务地址</small></button>
-  <h4 style="margin-top:12px">扒谱服务地址</h4>
+  <button class="act" data-imp="audio">音频扒谱<small>内置识别（单音旋律），点选音频文件</small></button>
+  <h4 style="margin-top:12px">从链接导入谱面</h4>
+  <div class="srv-row">
+    <input id="scoreUrl" type="url" inputmode="url" placeholder="https://…/scores/歌.json" />
+    <button class="chip" id="scoreUrlGo">导入</button>
+  </div>
+  <div class="srv-hint">站点上发布过的谱面直接贴地址；手机跨域已放开（Pages 带 CORS）</div>
+  <h4 style="margin-top:12px">扒谱服务地址（可选）</h4>
   <div class="srv-row">
     <input id="srvInput" type="url" inputmode="url" placeholder="http://192.168.1.5:8000" />
     <button class="chip" id="srvSave">保存</button>
   </div>
-  <div class="srv-hint" id="srvHint">电脑上跑 <code>uvicorn app:app --host 0.0.0.0 --port 8000</code>，手机填电脑内网 IP</div>
+  <div class="srv-hint" id="srvHint">留空 = 用 App 内置识别；填了则把音频 POST 给电脑上的 <code>uvicorn app:app --host 0.0.0.0 --port 8000</code></div>
 </div>
 
 <div class="pop glass" id="popTuner">
@@ -653,6 +659,7 @@ body.light .subtitle i{background:linear-gradient(90deg,transparent,rgba(62,130,
 <script src="js/model.js"></script>
 <script src="js/importers.js"></script>
 <script src="js/ocr.js"></script>
+<script src="js/transcribe.js"></script>
 <script>
 (function () {
 'use strict';
@@ -1241,24 +1248,52 @@ const srvEl = $('#srvInput');
 srvEl.value = localStorage.getItem('gtm_server') || '';
 srvEl.addEventListener('keydown', ev => { if (ev.key === 'Enter') $('#srvSave').click(); });
 $('#srvSave').addEventListener('click', () => {
-  const v = srvEl.value.trim().replace(/\/+$/, '');
+  let v = srvEl.value.trim().replace(/\/+$/, '');
+  // 贴进来的是谱面链接（.json / github.io 站内地址）？转去「从链接导入」，不当服务地址用
+  if (v && (/\.json(\?|$)/i.test(v) || (/github\.io/i.test(v) && !/:\d+/.test(v)))) {
+    localStorage.removeItem('gtm_server'); srvEl.value = '';
+    $('#scoreUrl').value = v;
+    toast('这是谱面地址 → 已转填到「从链接导入谱面」');
+    audioHint(); return;
+  }
+  if (v && !/^https?:\/\//i.test(v)) v = 'http://' + v;
   if (v) localStorage.setItem('gtm_server', v); else localStorage.removeItem('gtm_server');
   srvEl.value = v;
-  toast(v ? '已保存：' + v : '已清空');
+  toast(v ? '已保存服务：' + v : '已清空，改用内置识别');
+  audioHint();
 });
+
+// 从链接导入谱面
+function importScoreFromUrl(url) {
+  const u = (url || '').trim();
+  if (!u) return;
+  setBusy('下载谱面…');
+  fetch(u, { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(txt => {
+      let sc;
+      if (window.Importers && Importers.parseScoreJSON) sc = Importers.parseScoreJSON(txt);
+      else sc = JSON.parse(txt);
+      applyScore(sc, '已导入：' + u.split('/').pop());
+    })
+    .catch(e => toast('导入失败：' + ((e && e.message) || e)))
+    .finally(() => setBusy(''));
+}
+$('#scoreUrlGo').addEventListener('click', () => importScoreFromUrl($('#scoreUrl').value));
+$('#scoreUrl').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('#scoreUrlGo').click(); });
+$('#scoreUrl').value = localStorage.getItem('gtm_score_url') || '';
+$('#scoreUrl').addEventListener('change', () => localStorage.setItem('gtm_score_url', $('#scoreUrl').value.trim()));
 function audioHint() {
   const a = document.querySelector('[data-imp="audio"]');
   if (!a) return;
   const has = !!(localStorage.getItem('gtm_server') || '').trim();
-  a.innerHTML = '音频扒谱<small>' + (has ? '发给服务：' + localStorage.getItem('gtm_server') : '需先填下方扒谱服务地址') + '</small>';
+  a.innerHTML = '音频扒谱<small>' + (has ? '发给服务：' + localStorage.getItem('gtm_server')
+    : '内置识别（单音旋律）· 离线可跑') + '</small>';
 }
 
 $('#popSettings').addEventListener('click', e => {
   const btn = e.target.closest('[data-imp]'); if (!btn) return;
   const which = btn.dataset.imp;
-  if (which === 'audio' && !(localStorage.getItem('gtm_server') || '').trim()) {
-    toast('先填扒谱服务地址（下方输入框）'); srvEl.focus(); return;
-  }
   if (which === 'img') $('#fileImg').click();
   if (which === 'score') $('#fileScore').click();
   if (which === 'audio') $('#fileAudio').click();
@@ -1306,7 +1341,18 @@ $('#fileAudio').addEventListener('change', async ev => {
   const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
   if (!f) return;
   const srv = (localStorage.getItem('gtm_server') || '').replace(/\/$/, '');
-  if (!srv) { toast('先填扒谱服务地址'); return; }
+
+  if (!srv) {  // 没填服务地址 → 用 App 内置识别（纯前端，离线）
+    if (!window.Transcribe) { toast('内置扒谱脚本没加载（js/transcribe.js）'); return; }
+    setBusy('内置扒谱：分析 ' + f.name + ' …（长音频慢，先试 20–30 秒片段）');
+    try {
+      const sc = await Transcribe.fromFile(f, { title: f.name.replace(/\.[^.]+$/, '') });
+      if (!sc.bars.length) throw new Error('没识别出音符（试试音量更大的片段）');
+      applyScore(sc, '内置扒谱完成：' + sc.bars.length + ' 小节 · ' + (sc._audio ? sc._audio.notes + ' 个音' : ''));
+    } catch (e) { toast('内置扒谱失败：' + ((e && e.message) || e)); }
+    setBusy(''); return;
+  }
+
   setBusy('上传 ' + f.name + ' …');
   try {
     const fd = new FormData(); fd.append('file', f);
@@ -1362,6 +1408,7 @@ syncSlider(speedEl); syncSlider(volEl); audioHint();
   seekBeat((bar - 1) * 4);
   if (q.get('play') === '1') setPlaying(true);
   if (q.get('pop')) popToggle(q.get('pop') === 'tuner' ? $('#popTuner') : $('#popSettings'), $('#btnSettings'));
+  if (q.get('score')) { $('#scoreUrl').value = q.get('score'); importScoreFromUrl(q.get('score')); }
 })();
 requestAnimationFrame(frame);
 

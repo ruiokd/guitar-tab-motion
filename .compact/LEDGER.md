@@ -33,6 +33,13 @@
 - r000011 第11轮：亮色皮肤改「水墨留白+温润玉石」: - 独立亮色皮肤：宣纸底 #F4F1EA + 远山 <svg class="mountains">、青白玉玻璃卡、朱砂印章 .seal、青玉/暖珀/黛青/朱砂 指法色、紫檀指板、青玉播放键与波形  [raw/-]
 原文均可 read <id> 回读；已折叠卡片不删。
 
+## r000015 · 第15轮：内置扒谱（端上 YIN）+ 从链接导入 + APK 1.5（turn）
+- web/js/transcribe.js：YIN 基频→midi→分段→IOI 估拍→量化→assignFrets+指法；node 自测 12/12 音、beat=0.5s(120BPM)
+- 音频扒谱不再要地址：无 gtm_server 走内置；有地址才 POST 给 basic-pitch 服务
+- 设置弹层加「从链接导入谱面」（scores/x.json 贴地址即导入），地址框贴谱面链接会自动转填；?score=<url> 深链
+- web/scores/demo.json 示例；sw.js 升 gtm-v2 + 网络优先
+- APK 1.5 / code 5，78KB
+
 ## 已折叠
 - r000001 第1轮：M1 渲染器 + 仓库骨架 + GitHub 空仓库 → s000001
 - r000002 第2轮：push + Pages 上线 + 删临时 token → s000001
