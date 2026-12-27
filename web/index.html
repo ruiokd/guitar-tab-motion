@@ -303,6 +303,12 @@ body.light .fb-box rect{fill-opacity:.05;stroke-opacity:.8;stroke-width:1.4}
   background:var(--glass-2);color:var(--txt);font:inherit;cursor:pointer}
 .pop button.act:hover{border-color:rgba(255,184,77,.4);color:var(--gold)}
 .pop button.act small{display:block;color:var(--txt-faint);font-size:10.5px;margin-top:2px}
+.srv-row{display:flex;gap:6px;align-items:center}
+.srv-row input{flex:1;min-width:0;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:var(--glass-2);
+  color:var(--txt);font:12px var(--mono);outline:none}
+.srv-row input:focus{border-color:rgba(255,184,77,.45)}
+.srv-hint{margin-top:6px;font-size:10.5px;line-height:1.5;color:var(--txt-faint)}
+.srv-hint code{font-family:var(--mono);color:var(--txt-dim)}
 .tune-row{display:flex;gap:6px;margin-top:8px}
 .tune-row button{flex:1;padding:8px 0;border-radius:9px;border:1px solid var(--line);background:var(--glass-2);color:var(--txt);
   font:600 12px var(--mono);cursor:pointer}
@@ -624,6 +630,12 @@ body.light .subtitle i{background:linear-gradient(90deg,transparent,rgba(62,130,
   <button class="act" data-imp="img">图片谱<small>六线谱照片 / 截图（本地识别）</small></button>
   <button class="act" data-imp="score">谱面文件<small>.json .musicxml .mid .txt</small></button>
   <button class="act" data-imp="audio">音频扒谱<small>需先填扒谱服务地址</small></button>
+  <h4 style="margin-top:12px">扒谱服务地址</h4>
+  <div class="srv-row">
+    <input id="srvInput" type="url" inputmode="url" placeholder="http://192.168.1.5:8000" />
+    <button class="chip" id="srvSave">保存</button>
+  </div>
+  <div class="srv-hint" id="srvHint">电脑上跑 <code>uvicorn app:app --host 0.0.0.0 --port 8000</code>，手机填电脑内网 IP</div>
 </div>
 
 <div class="pop glass" id="popTuner">
@@ -1178,7 +1190,7 @@ function popToggle(pop, anchor) {
   pop.style.left = left + 'px';
   pop.classList.add('on');
 }
-$('#btnSettings').addEventListener('click', e => popToggle($('#popSettings'), e.currentTarget));
+$('#btnSettings').addEventListener('click', e => { audioHint(); popToggle($('#popSettings'), e.currentTarget); });
 $('#btnTuner').addEventListener('click', e => popToggle($('#popTuner'), e.currentTarget));
 $('#btnUser').addEventListener('click', () => toast('个人中心：练习记录 ' + score.bars.length + ' 小节 · 本地模式'));
 document.addEventListener('pointerdown', e => {
@@ -1224,16 +1236,29 @@ function buildTuner() {
   });
 }
 
-// 导入
-if (IS_APK) {
+// 扒谱服务地址：存 localStorage，弹层里可改
+const srvEl = $('#srvInput');
+srvEl.value = localStorage.getItem('gtm_server') || '';
+srvEl.addEventListener('keydown', ev => { if (ev.key === 'Enter') $('#srvSave').click(); });
+$('#srvSave').addEventListener('click', () => {
+  const v = srvEl.value.trim().replace(/\/+$/, '');
+  if (v) localStorage.setItem('gtm_server', v); else localStorage.removeItem('gtm_server');
+  srvEl.value = v;
+  toast(v ? '已保存：' + v : '已清空');
+});
+function audioHint() {
   const a = document.querySelector('[data-imp="audio"]');
-  if (a) { a.disabled = true; a.style.opacity = .45; a.style.cursor = 'default';
-    a.innerHTML = '音频扒谱<small>离线版无联网，网页版可用</small>'; }
+  if (!a) return;
+  const has = !!(localStorage.getItem('gtm_server') || '').trim();
+  a.innerHTML = '音频扒谱<small>' + (has ? '发给服务：' + localStorage.getItem('gtm_server') : '需先填下方扒谱服务地址') + '</small>';
 }
+
 $('#popSettings').addEventListener('click', e => {
   const btn = e.target.closest('[data-imp]'); if (!btn) return;
   const which = btn.dataset.imp;
-  if (which === 'audio' && IS_APK) { toast('离线版没有联网权限，音频扒谱请用网页版'); return; }
+  if (which === 'audio' && !(localStorage.getItem('gtm_server') || '').trim()) {
+    toast('先填扒谱服务地址（下方输入框）'); srvEl.focus(); return;
+  }
   if (which === 'img') $('#fileImg').click();
   if (which === 'score') $('#fileScore').click();
   if (which === 'audio') $('#fileAudio').click();
@@ -1288,7 +1313,10 @@ $('#fileAudio').addEventListener('change', async ev => {
     const res = await fetch(srv + '/transcribe', { method: 'POST', body: fd });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     applyScore(await res.json(), '扒谱完成');
-  } catch (e) { toast('扒谱失败：' + (e && e.message ? e.message : e)); }
+  } catch (e) {
+    const m = (e && e.message) ? e.message : String(e);
+    toast('扒谱失败：' + m + (/Failed to fetch/i.test(m) ? '（地址/网络/CORS？）' : ''));
+  }
   setBusy('');
 });
 
@@ -1325,7 +1353,7 @@ state.bpm = score.bpm;
 $('#bpmLabel').textContent = '♩ = ' + state.bpm + ' BPM';
 $('#tsLabel').textContent = score.timeSig;
 drawWave(); buildTuner(); buildLevels();
-syncSlider(speedEl); syncSlider(volEl);
+syncSlider(speedEl); syncSlider(volEl); audioHint();
 /* 深链：?bar=5 定位小节；?theme=light 宣纸主题；?play=1 直接开播 */
 (function boot() {
   const q = new URLSearchParams(location.search);

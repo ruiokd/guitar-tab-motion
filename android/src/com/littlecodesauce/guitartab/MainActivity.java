@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         // 让页面能认出自己在 APK 里（音频扒谱要联网，离线版会把它标灰）
-        s.setUserAgentString(s.getUserAgentString() + " GuitarTabMotion/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " GuitarTabMotion/1.4");
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         }
