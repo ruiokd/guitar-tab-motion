@@ -45,3 +45,9 @@ server/transcribe.py + app.py(FastAPI /transcribe) + requirements.txt + .github/
 APK 重打 58K（assets 含 js/），sha256 2a84e1fe…；web/index.html 数据驱动重写，支持任意 score 载入。
 未验证：basic-pitch/demucs 未实跑；.gp* 未接；OCR 校对界面未做。
 
+## r000008 · 第8轮：v3 艺术版视觉重做（turn）
+v3 艺术版落地：墨纸(默认)/宣纸双主题；六线谱主画布60%+雕版弦线(压印副线)+符干/符尾/附点+右手pima+左手手指+技巧字母+手写批注(let ring/rubato/v/把位)。
+指法注疏侧板：乌木纹+黄铜品丝+把位虚框+上一指型残影+金线滑移；金缮游标(金线+墨滴)；走带黄铜轨+唱针。
+抬头：宋体曲名+朱砂印「指弹」+小节/4-4/♩=+L1-L4 刻痕声部开关+藏印菜单(印)。
+规范 docs/DESIGN-v3.md（比例/色板/字体/tab细节/禁区）；截图 docs/v3-ink.png, v3-paper.png；APK 重打 58K sha b99d4fcf…。
+

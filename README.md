@@ -2,9 +2,11 @@
 
 把一份谱（GP / MusicXML / 自带 JSON）渲染成「会动的指弹谱」：横向指板手型 + 和弦图 + 六线谱逐拍高亮 + 可变速播放 + 一键导出竖屏视频。手机竖屏优先，纯前端零依赖，可加到主屏幕当 PWA 用。
 
-![横屏 · 浅色](docs/p1-light.png)
+![墨纸 · 默认](docs/v3-ink.png)
 
-![横屏 · 深色](docs/p1-dark.png)
+![宣纸 · 主题](docs/v3-paper.png)
+
+设计规范见 [docs/DESIGN-v3.md](docs/DESIGN-v3.md)。
 
 ## 现在能做什么（M1）
 

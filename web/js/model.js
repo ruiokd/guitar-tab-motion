@@ -49,11 +49,14 @@
         let bass = 5;
         for (let k = 5; k >= 0; k--) if (frets[k] >= 0) { bass = k; break; }
         const pat = [[bass], [2, 3], [bass, 4], [2, 3, 1]][i % 4];
+        const rhMap = [[['p'], ['p']], [['i'], ['m']], [['p'], ['a']], [['i'], ['m'], ['a']]][i % 4];
         return {
           chord: ch,
-          notes: pat.filter(s => frets[s] >= 0).map(s => ({
+          notes: pat.filter(s => frets[s] >= 0).map((s, k) => ({
             string: s + 1, fret: frets[s], finger: fingers[s],
             midi: OPEN_MIDI[s] + frets[s],
+            dur: i === 0 ? 2 : 1,
+            rh: (rhMap[k] || ['p'])[0],
           })),
         };
       }),

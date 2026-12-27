@@ -11,7 +11,8 @@
 - 步骤 1 ✅ 渲染器 M1：单文件 `web/index.html`，1080×1200 虚拟画布，指板手型/和弦图/六线谱高亮/变速/循环/点拍跳转/WebM 导出
 - 步骤 2 ✅ 仓库骨架：README / LICENSE / .gitignore / manifest / sw.js / icon.svg / Pages 工作流 / score.schema.json，2 个 commit
 - 步骤 3 ✅ 已上线：3 个 commit 推到 `ruiokd/guitar-tab-motion`，Pages（Actions 方式）构建成功，https://ruiokd.github.io/guitar-tab-motion/ 返回 200；临时 classic PAT 已删除（验证 401）
-- 步骤 4 ✅ P1 横屏：1920×1080 画布；顶栏（标题/小节/L1–L4 chips/导入/导出/主题）、指板、和弦面板 + 和弦条、四小节六线谱、底部控制条；旧竖屏存 legacy/portrait.html；APK 改 landscape 重打（45KB）
+- 步骤 4 ✅ P1 横屏（v3 艺术版）：`web/index.html` 重写为墨纸/宣纸双主题 + 雕版六线谱（符干/符尾/附点）+ 金缮游标 + 手写批注 + 指法注疏侧板 + 走带；规范见 `docs/DESIGN-v3.md`；截图 `docs/v3-ink.png` / `v3-paper.png`
+- 步骤 4b ✅ P1 横屏：1920×1080 画布；顶栏（标题/小节/L1–L4 chips/导入/导出/主题）、指板、和弦面板 + 和弦条、四小节六线谱、底部控制条；旧竖屏存 legacy/portrait.html；APK 改 landscape 重打（45KB）
 - 步骤 5 ✅ P2 文件导入：`web/js/importers.js`（MusicXML / MIDI / ASCII 六线谱 / score.json）+ 通用 score 模型 + assignFrets；`.gp*` 未接
 - 步骤 6 🟡 P3 图片 OCR：`web/js/ocr.js` 纯前端（弦线投影 + 模板数字）——合成图 4/4 正确(0.87–0.93)，整屏截图不可靠；待做：剪裁预处理 / 校对界面
 - 步骤 7 ✅ P4 编配档位：`Model.arrangeNotes` 已通用化（任意导入谱都能切 L1–L4）
