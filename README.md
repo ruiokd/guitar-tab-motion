@@ -1,36 +1,40 @@
-# guitar-tab-motion · 吉他指弹可视化播放器
+# guitar-tab-motion · 吉他指弹练习台
 
-把一份谱（GP / MusicXML / 自带 JSON）渲染成「会动的指弹谱」：横向指板手型 + 和弦图 + 六线谱逐拍高亮 + 可变速播放 + 一键导出竖屏视频。手机竖屏优先，纯前端零依赖，可加到主屏幕当 PWA 用。
+把一份谱（图片 / MusicXML / MIDI / ASCII 六线谱 / 自带 JSON / 音频扒谱）变成一块**会跟着拍走的指弹练习台**：四小节六线谱逐拍高亮 + 实时指板 + 波形走带，双主题（墨夜 / 水墨玉石），纯前端零依赖，可离线当 PWA 用。
 
-![墨纸 · 默认](docs/v3-ink.png)
+![v4 · 墨夜（暗色）](docs/v4-墨夜.png)
 
-![宣纸 · 主题](docs/v3-paper.png)
+![v4 · 水墨玉石（亮色）](docs/v4-宣纸.png)
 
-设计规范见 [docs/DESIGN-v3.md](docs/DESIGN-v3.md)。
+![双主题对照](docs/v4-终版-双主题.png)
 
-## 现在能做什么（M1）
+界面规范与验收清单见 [docs/设计稿-v4-玻璃暗色界面.md](docs/设计稿-v4-玻璃暗色界面.md)；v3 的「墨纸 · 雕版」画布版留在 `legacy/v3-canvas-1920.html`，规范见 [docs/DESIGN-v3.md](docs/DESIGN-v3.md)。
 
-- 竖屏单屏布局：标题 / 小节号 / 当前和弦 + 和弦图 + 手指图例 / 横向 15 品指板 / 六线谱 / 图例 / 状态行 / 进度条
-- 指板：整手手型淡色底 + 当前拍按弦点高亮（带左手 1–4 指编号）
-- 六线谱：两小节窗口、和弦名、小节号、拍号行、当前拍发光竖条 + 逐拍脉冲
-- 播放：内置拨弦合成音源（无外部资源），0.25×–1.5× 变速，单小节循环
-- 交互：点谱面任意拍跳转
-- 导出：canvas + 音频轨录成 WebM（手机浏览器直接下载）
+## 界面（v4 终版）
+
+- 布局：设计稿 1440×810，横屏整体等比缩放（任意分辨率构图一致）；竖屏退回流式堆叠。
+- 顶部：歌名 + 指弹 Badge + 朱砂印章 + 难度；居中状态卡（小节 05/32 带胶囊进度、♩=120 BPM、4/4、标准调弦、节拍器）；右侧 设置 / 音频输出 / 调音器 / 个人中心。
+- 六线谱：每页 4 小节（共 8 页 / 32 小节），每小节一张玻璃卡：和弦图（把位随真实品位）+ 六线谱（弦名 E B G D A E、拍号 1–4、发光指法徽章）+ 金色播放线；底部常驻指法图例。
+- 指法徽章：圆内 = 左手 ①②③④（空弦写 0），圆右 = 品位，圆左小字 = 右手 i/m/a/p；当前拍整枚填色。
+- 指板看板：13 品、木纹 + 金属品丝 + 珍珠品记，按点与六线谱同源；带品号与「第 N–M 品」把位虚框，正在响的弦高亮。
+- 走带：01–32 小节刻度 + 波形（当前页 16 拍有循环底纹）、点击/拖动跳转、播放/暂停（空格）、上一/下一小节（← →）、循环本页、0.5×–1.6× 倍速、节拍器、音量、主题、导出 JSON、全屏。
+- 音频：WebAudio 拨弦（triangle + 八度泛音 + lowpass 衰减）、节拍器方波、调音器六弦试听，全部内置无外链。
+- 双主题：`?theme=light` 或右下主题键切换；暗色 = 玻璃拟物金铜微光，亮色 = 水墨留白 + 温润玉石（宣纸底、远山墨韵、青白玉卡、朱砂印章、青玉/暖珀/黛青/朱砂 指法色、紫檀指板）。
+- 深链：`?bar=5` 定位小节、`?theme=light`、`?play=1`、`?pop=settings|tuner`。
 
 ## 手机安装（APK）
 
-`dist/guitar-tab-motion.apk`（约 41 KB，v1+v2+v3 签名，minSdk 21 / targetSdk 33，**不申请任何权限**，全离线）。
+`dist/guitar-tab-motion.apk`（约 66 KB，v1+v2+v3 签名，minSdk 21 / targetSdk 33，**不申请任何权限**，全离线，横屏锁定）。
 
 ```bash
 bash android/build_apk.sh     # 重新构建 → dist/guitar-tab-motion.apk
 ```
 
-壳子是 `android/src/com/littlecodesauce/guitartab/MainActivity.java`：一个 WebView 加载 `assets/index.html`（就是 `web/index.html` 同一份文件），竖屏锁定、深色状态栏、不缩放。包名 `com.littlecodesauce.guitartab`，桌面名「指弹谱」。
-
+壳子是 `android/src/com/littlecodesauce/guitartab/MainActivity.java`：一个 WebView 加载 `assets/index.html`（就是 `web/index.html` 同一份文件），横屏锁定、深色状态栏、不缩放。包名 `com.littlecodesauce.guitartab`，桌面名「指弹谱」。
 
 ## 导入格式
 
-顶栏 `＋ 导入` 三格：
+设置（右上齿轮）→ 导入谱面：
 
 | 入口 | 吃什么 | 怎么处理 |
 |---|---|---|

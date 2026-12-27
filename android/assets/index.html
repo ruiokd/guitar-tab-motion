@@ -3,780 +3,1276 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<meta name="theme-color" content="#16120F" />
+<meta name="theme-color" content="#0D1115" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg" />
-<title>不说 · 指弹谱</title>
+<title>不说 · 指弹练习台</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #16120F; overflow: hidden;
-    font-family: "Songti SC", "Noto Serif CJK SC", Georgia, serif; }
-  #app { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
-  #stage { width: 100%; max-height: 100%; aspect-ratio: 16 / 9; display: block; touch-action: manipulation; }
-  .hide { display: none !important; }
-  input[type=file] { display: none; }
+/* =========================================================================
+   guitar-tab-motion · v4 玻璃拟物 / 暗色音乐工作台
+   单文件、零外链、纯 DOM + SVG（离线可用）
+   ========================================================================= */
+:root{
+  --bg0:#0D1115; --bg1:#161B22;
+  --glass-a:rgba(34,44,54,.62); --glass-b:rgba(20,27,34,.66);
+  --glass-2:rgba(255,255,255,.035);
+  --line:rgba(255,255,255,.08);
+  --line-2:rgba(255,255,255,.14);
+  --ink-line:rgba(255,255,255,.17);
+  --txt:#E9EEF4; --txt-dim:#98A6B4; --txt-faint:#5F6C79;
+  --gold:#FFB84D; --gold-2:#D4AF37; --copper:#FF8C00; --teal:#48D1CC;
+  --f1:#F0D89B; --f1-a:rgba(240,216,155,.16);
+  --f2:#FFB84D; --f2-a:rgba(255,184,77,.16);
+  --f3:#FF8C42; --f3-a:rgba(255,140,66,.16);
+  --f4:#48D1CC; --f4-a:rgba(72,209,204,.14);
+  --f0:#9FB0C0; --f0-a:rgba(159,176,192,.12); --chip:#10171E;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,"Roboto Mono",monospace;
+  --serif:"Noto Serif CJK SC","Noto Serif SC","Songti SC","Source Han Serif SC",Georgia,serif;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --r:16px;
+}
+body.light{
+  --bg0:#FEFDFA; --bg1:#F1EADA;
+  --glass-a:rgba(255,255,255,.88); --glass-b:rgba(253,251,245,.8);
+  --glass-2:rgba(80,60,30,.03);
+  --line:rgba(84,64,36,.17); --line-2:rgba(84,64,36,.3);
+  --ink-line:rgba(48,38,24,.34);
+  --txt:#1B160F; --txt-dim:#544B3D; --txt-faint:#7E7260;
+  --gold:#C08319; --gold-2:#A06F0C; --copper:#BF5F00; --teal:#1B8683;
+  --f1:#8A6710; --f1-a:rgba(138,103,16,.15);
+  --f2:#A26408; --f2-a:rgba(162,100,8,.15);
+  --f3:#B3500A; --f3-a:rgba(179,80,10,.15);
+  --f4:#1B7E7A; --f4-a:rgba(27,126,122,.15);
+  --f0:#6C7986; --f0-a:rgba(108,121,134,.12); --chip:#FFFDF7;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--sans); color:var(--txt); overflow:hidden;
+  background:
+    radial-gradient(1200px 720px at 14% -12%, #1E2C3A 0%, transparent 60%),
+    radial-gradient(1000px 640px at 104% -6%, #1C2632 0%, transparent 55%),
+    radial-gradient(900px 520px at 50% 118%, #13232C 0%, transparent 62%),
+    linear-gradient(155deg, #0D1115 0%, #10151B 46%, #161B22 100%);
+  -webkit-font-smoothing:antialiased;
+}
+body.light{
+  background:
+    radial-gradient(1200px 720px at 14% -12%, #FFFFFF 0%, transparent 64%),
+    radial-gradient(900px 520px at 50% 116%, #F2E6CE 0%, transparent 64%),
+    linear-gradient(155deg, #FFFFFF 0%, #FBF8F1 46%, #F3ECDD 100%);
+}
+body.light::after{opacity:.028}
+body.light::before{opacity:.42;
+  background:
+    radial-gradient(320px 240px at 8% 22%, rgba(255,196,96,.18), transparent 70%),
+    radial-gradient(360px 260px at 92% 70%, rgba(96,196,190,.12), transparent 70%),
+    radial-gradient(420px 300px at 62% 4%, rgba(255,214,140,.16), transparent 70%)}
+body.light .glass{
+  box-shadow:0 20px 38px -26px rgba(96,72,36,.34), inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -26px 44px -40px rgba(150,120,70,.22)}
+body::after{ /* 细颗粒噪点，压掉纯色塑料感 */
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode:overlay;
+}
+body::before{ /* 微光氛围：金 + 青 */
+  content:""; position:fixed; inset:-10%; pointer-events:none; z-index:0; filter:blur(60px); opacity:.55;
+  background:
+    radial-gradient(320px 240px at 8% 22%, rgba(255,184,77,.14), transparent 70%),
+    radial-gradient(360px 260px at 92% 70%, rgba(72,209,204,.10), transparent 70%),
+    radial-gradient(420px 300px at 62% 4%, rgba(212,175,55,.07), transparent 70%);
+}
+.glass{
+  background:linear-gradient(180deg,var(--glass-a),var(--glass-b));
+  backdrop-filter:blur(14px) saturate(115%);
+  -webkit-backdrop-filter:blur(14px) saturate(115%);
+  border:1px solid var(--line);
+  border-radius:var(--r);
+  box-shadow:0 22px 46px -26px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07), inset 0 -30px 50px -40px rgba(0,0,0,.9);
+}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 
-  #menu { position: fixed; inset: 0; background: rgba(10, 8, 6, .55);
-    display: flex; align-items: center; justify-content: center; z-index: 10; }
-  .sheet { background: #F3EDE2; color: #1E1A17; border-radius: 4px; padding: 20px;
-    width: min(420px, 86vw); box-shadow: 0 22px 60px rgba(0,0,0,.5);
-    border: 1px solid rgba(30,26,23,.18);
-    font-family: "Songti SC", "Noto Serif CJK SC", Georgia, serif; }
-  .sheet h3 { margin: 0 0 4px; font-size: 20px; font-weight: 500; letter-spacing: 2px; }
-  .sheet .hint { font-size: 13px; color: #7c7367; margin-bottom: 12px; }
-  .sheet button { display: block; width: 100%; margin: 9px 0; padding: 12px 10px; font-size: 16px;
-    border-radius: 2px; border: 0; border-bottom: 1px solid rgba(30,26,23,.15);
-    background: transparent; color: #1E1A17; text-align: left; letter-spacing: 1px; font-family: inherit; }
-  .sheet button span { color: #8b8175; font-size: 13px; margin-left: 10px; letter-spacing: 0; }
-  .sheet input[type=text] { width: 100%; padding: 11px 12px; font-size: 15px; border-radius: 2px;
-    border: 1px solid rgba(30,26,23,.25); margin: 4px 0 10px; background: #fbf7ef; }
-  .sheet .row { display: flex; gap: 8px; margin-top: 6px; }
-  .sheet .row button { width: auto; flex: 1; text-align: center; border: 1px solid rgba(30,26,23,.25); border-radius: 999px; }
-  .sheet .primary { background: #B33A2E; border-color: #B33A2E; color: #F7F1E6; }
-  #busy { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: rgba(10,8,6,.5); color: #F3EDE2; font-size: 17px; z-index: 9; letter-spacing: 2px; }
+/* ---------------- 骨架 ---------------- */
+body{display:grid;place-items:center}
+#app{position:relative;z-index:1;width:100%;height:100vh;max-width:1760px;margin:0 auto;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding:16px 20px 18px}
+/* 大屏：固定 1440×810 设计尺寸，整体等比缩放，保证任意分辨率下构图一致 */
+body.fit{overflow:hidden}
+body.fit{display:block}
+body.fit #app{position:absolute;left:50%;top:50%;width:1440px;height:810px;max-width:none;margin:0;
+  transform:translate(-50%,-50%) scale(var(--s,1));transform-origin:center center}
+
+/* ---------------- 头部 ---------------- */
+.hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.hdr-left{display:flex;flex-direction:column;gap:4px;min-width:0}
+.title-wrap{display:flex;align-items:baseline;gap:12px}
+.title{margin:0;font-family:var(--serif);font-weight:600;font-size:clamp(24px,2.1vw,32px);letter-spacing:.06em;line-height:1.1;
+  background:linear-gradient(180deg,#F6EEE0 0%, #E4C790 90%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 1px 24px rgba(255,184,77,.16)}
+body.light .title{background:linear-gradient(180deg,#2A2118,#6B4E1C);-webkit-background-clip:text;background-clip:text}
+.badge{font-size:11.5px;letter-spacing:.12em;padding:4px 11px;border-radius:999px;color:#FFD48C;
+  border:1px solid rgba(212,175,55,.45);background:linear-gradient(180deg,rgba(212,175,55,.2),rgba(255,140,0,.06));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 18px -6px rgba(255,184,77,.5)}
+body.light .badge{color:#8A5B0E;border-color:rgba(168,134,63,.5)}
+.subtitle{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--txt-dim);letter-spacing:.08em}
+.subtitle i{width:16px;height:1px;background:linear-gradient(90deg,transparent,var(--gold-2));display:inline-block}
+
+.status{display:flex;align-items:center;gap:16px;padding:9px 16px;border-radius:14px;flex-wrap:nowrap}
+.status .seg{display:flex;align-items:center;gap:8px;position:relative;white-space:nowrap}
+.status .seg + .seg::before{content:"";position:absolute;left:-9px;top:50%;transform:translateY(-50%);width:1px;height:20px;background:var(--line)}
+.k{font-size:10.5px;letter-spacing:.14em;color:var(--txt-faint)}
+.v{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--txt);font-variant-numeric:tabular-nums}
+.v.gold{color:var(--gold)}
+.meter{display:flex;flex-direction:column;gap:5px;min-width:150px}
+.meter-top{display:flex;align-items:baseline;gap:5px}
+.meter-top .tot{font-family:var(--mono);font-size:12px;color:var(--txt-faint)}
+.capsule{position:relative;height:5px;border-radius:999px;background:rgba(255,255,255,.09)}
+body.light .capsule{background:rgba(60,45,25,.14)}
+.capsule i{position:absolute;left:0;top:0;bottom:0;width:16%;min-width:7px;border-radius:999px;
+  background:linear-gradient(90deg,var(--gold-2),var(--gold));box-shadow:0 0 10px rgba(255,184,77,.75)}
+.capsule i::after{content:"";position:absolute;right:-2px;top:50%;width:7px;height:7px;border-radius:50%;transform:translateY(-50%);
+  background:#FFE9C2;box-shadow:0 0 10px rgba(255,184,77,1)}
+.tune{font-size:12.5px;color:var(--txt-dim);letter-spacing:.04em}
+
+.icon-group{display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;justify-self:end}
+.icon-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid transparent;
+  background:var(--glass-2);color:var(--txt-dim);cursor:pointer;transition:.18s}
+.icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn:hover{color:var(--gold);border-color:var(--line);background:rgba(255,184,77,.08)}
+.icon-btn.on{color:var(--gold);border-color:rgba(255,184,77,.4);background:rgba(255,184,77,.12);box-shadow:0 0 18px -6px rgba(255,184,77,.7)}
+
+/* ---------------- 主区 ---------------- */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:16px;min-height:0}
+.tab-pane{display:flex;flex-direction:column;gap:14px;min-height:0;justify-content:center}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-content:center}
+
+.bar-card{position:relative;display:flex;flex-direction:column;gap:10px;padding:12px 12px 10px;border-radius:14px;min-width:0;
+  transition:border-color .25s, box-shadow .25s, transform .25s}
+body.light .bar-card::before{
+  box-shadow:inset 0 16px 30px -26px rgba(120,90,50,.3), inset 0 -18px 28px -26px rgba(160,130,80,.22)}
+.bar-card::before{ /* 内阴影 */
+  content:"";position:absolute;inset:0;border-radius:14px;pointer-events:none;
+  box-shadow:inset 0 18px 34px -26px rgba(0,0,0,.9), inset 0 -20px 30px -26px rgba(0,0,0,.75)}
+.bar-card.live{border-color:rgba(255,184,77,.4);
+  box-shadow:0 26px 50px -28px rgba(0,0,0,.95), 0 0 0 1px rgba(255,184,77,.14), 0 0 44px -22px rgba(255,184,77,.55), inset 0 1px 0 rgba(255,255,255,.08)}
+.bar-card.ghost{opacity:.25;border-style:dashed;box-shadow:none}
+.bar-top{display:flex;flex-direction:column;gap:4px}
+.bar-no{display:flex;align-items:center;gap:6px;font-size:12.5px;letter-spacing:.16em;color:var(--txt-faint);font-weight:600}
+.bar-no::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.bar-no b{width:5px;height:5px;border-radius:50%;background:var(--txt-faint);opacity:.5;display:none}
+.bar-card.live .bar-no{color:var(--gold)}
+.bar-card.live .bar-no b{display:block;background:var(--gold);opacity:1;box-shadow:0 0 10px var(--gold)}
+.chords{display:flex;gap:8px;align-items:flex-start}
+.chord{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;opacity:.66;transition:opacity .2s,filter .2s;padding:2px 0 4px;position:relative}
+.chord.on{opacity:1}
+.cname{font-size:13.5px;font-weight:600;letter-spacing:.05em;color:var(--txt);line-height:1.2}
+.chord.on .cname{color:var(--gold);text-shadow:0 0 16px rgba(255,184,77,.55)}
+.chord-svg{width:100%;max-width:96px;height:auto;display:block}
+.cg-str,.cg-fret{stroke:var(--ink-line);stroke-width:.9}
+.cg-dot{fill:var(--fc);stroke:rgba(0,0,0,.4);stroke-width:.6}
+.cg-dot.f0{fill:var(--txt-faint)}
+.cg-fg{fill:#0E1218;font:700 7.5px var(--mono);text-anchor:middle;pointer-events:none}
+body.light .cg-fg{fill:#FFF7E8}
+.cg-open{fill:none;stroke:var(--txt-dim);stroke-width:.9}
+.cg-mute{fill:var(--txt-faint);font:9px var(--mono);text-anchor:middle}
+.cg-base{fill:var(--txt-faint);font:7px var(--mono)}
+
+.staff-wrap{position:relative;width:100%;aspect-ratio:230/214}
+.staff{width:100%;height:100%;display:block;overflow:visible}
+.sline{stroke:var(--ink-line);stroke-width:.9}
+.bline{stroke:var(--line-2);stroke-width:1}
+.beatline{stroke:var(--line);stroke-width:.7;stroke-dasharray:2 3}
+.sname{fill:var(--txt-faint);font:600 10px var(--mono);letter-spacing:.05em}
+.bnum{fill:var(--txt-faint);font:9.5px var(--mono);text-anchor:middle;letter-spacing:.1em}
+.note{transition:opacity .18s}
+.note .badge{fill:var(--chip);fill-opacity:.92;stroke:var(--fc);stroke-opacity:.62;stroke-width:1.25;transition:.16s}
+.note .halo{fill:var(--fc);fill-opacity:0;transition:.2s}
+.note .n{fill:var(--fc);opacity:.85;font:700 11px var(--mono);text-anchor:middle;pointer-events:none}
+.note .fret{fill:var(--txt);font:600 11.5px var(--mono);text-anchor:start;opacity:.62}
+.note .rh{fill:var(--txt-faint);font:8.5px var(--mono);text-anchor:end;opacity:.55}
+.note.on .badge{fill:var(--fc);fill-opacity:1;stroke-opacity:1;stroke:#FFF3D8;stroke-width:1.3;filter:drop-shadow(0 0 9px var(--fc))}
+.note.on .halo{fill-opacity:.2}
+.note.on .n{fill:#14100A;opacity:1}
+.note.on .fret{fill:#fff}
+body.light .note.on .fret{fill:#1A1510;opacity:1}
+.note.on .rh{opacity:.9;fill:var(--txt-dim)}
+.f1{--fc:var(--f1)} .f2{--fc:var(--f2)} .f3{--fc:var(--f3)} .f4{--fc:var(--f4)} .f0{--fc:var(--f0)}
+
+.ph{position:absolute;top:2%;bottom:6%;width:2px;border-radius:2px;left:calc(var(--px,0)*1%);
+  background:linear-gradient(180deg,rgba(255,184,77,0),var(--gold) 12%,#FFE2A8 50%,var(--gold) 86%,rgba(255,184,77,0));
+  box-shadow:0 0 12px rgba(255,184,77,.9),0 0 26px rgba(255,140,0,.5);opacity:0;transition:opacity .2s;pointer-events:none}
+.bar-card.live .ph{opacity:1}
+.ph::before{content:"";position:absolute;top:-3px;left:50%;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;
+  background:var(--gold);box-shadow:0 0 12px rgba(255,184,77,1)}
+
+.legend{display:flex;align-items:center;gap:18px;padding:9px 16px;border-radius:12px;align-self:flex-start;font-size:12px;color:var(--txt-dim)}
+.legend span{display:flex;align-items:center;gap:6px;letter-spacing:.04em}
+.legend b{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 10px var(--mono);
+  border:1px solid var(--fc);color:var(--fc);background:var(--fa)}
+.legend .sep{width:1px;height:14px;background:var(--line);padding:0}
+
+/* ---------------- 指板面板 ---------------- */
+.fb-pane{display:flex;flex-direction:column;min-height:0;padding:14px 14px 12px;border-radius:16px;overflow:hidden}
+.fb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+.fb-head h2{margin:0;font-family:var(--serif);font-size:15px;font-weight:600;letter-spacing:.08em}
+.fb-head p{margin:3px 0 0;font-size:10.5px;color:var(--txt-faint);letter-spacing:.06em}
+.fb-chord{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.fb-chord .lbl{font-size:9.5px;letter-spacing:.16em;color:var(--txt-faint)}
+.fb-chord .nm{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--gold);text-shadow:0 0 20px rgba(255,184,77,.45)}
+.fb-chord .pos{font-family:var(--mono);font-size:10px;letter-spacing:.05em;color:var(--txt-faint)}
+.fb-body{flex:1;min-height:0;display:grid;place-items:center}
+#fretboard{height:100%;width:100%;display:block}
+.fb-fret-num{fill:var(--txt-faint);font:9px var(--mono);text-anchor:end;opacity:.7}
+body.light .fb-board{fill:url(#fbWoodJ);filter:url(#fbDropJ)}
+body.light .fb-sheen{fill:url(#fbSheenL)}
+body.light .fb-nut{fill:url(#fbNut)}
+body.light .fb-fret{fill:url(#fbFretL)}
+body.light .fb-fret-sh{fill:#6E5028;opacity:.42}
+body.light .fb-inlay{fill:url(#pearlL);fill-opacity:.9}
+body.light .fb-str-core{stroke:#463726;stroke-opacity:.75}
+body.light .fb-str-hi{stroke:#FFFCF2}
+body.light .fb-fret-num{fill:#6F5F44;opacity:.9}
+body.light .fb-hold{stroke-opacity:.38}
+body.light .fb-dot circle{stroke-width:1.9;fill-opacity:.26}
+body.light .capsule{background:rgba(84,64,36,.16)}
+body.light .wave-loop{fill-opacity:.08}
+body.light .legend,.light .ticks{color:var(--txt-dim)}
+.fb-inlay{fill:url(#pearl);fill-opacity:.6}
+.fb-dot{transition:.18s}
+.fb-dot circle{fill:var(--fc);fill-opacity:.2;stroke:var(--fc);stroke-width:2;filter:drop-shadow(0 0 9px var(--fc))}
+.fb-dot text{fill:var(--fc);font:700 16px var(--mono);text-anchor:middle;pointer-events:none}
+.fb-ring{fill:none;stroke:var(--fc);stroke-width:1.8;stroke-dasharray:3 3}
+.fb-hold{fill:none;stroke:var(--gold);stroke-opacity:.14}
+.fb-box rect{fill:var(--gold);fill-opacity:.07;stroke:var(--gold);stroke-opacity:.45;stroke-width:1.2;stroke-dasharray:6 4}
+body.light .fb-box rect{fill-opacity:.05;stroke-opacity:.8;stroke-width:1.4}
+.fb-box text{fill:var(--gold);fill-opacity:.7;font:600 10px var(--mono);letter-spacing:.06em}
+
+/* ---------------- 走带 ---------------- */
+.dock{padding:12px 16px 14px;border-radius:16px;display:flex;flex-direction:column;gap:10px}
+.wave-wrap{position:relative}
+#wave{width:100%;height:52px;display:block;cursor:pointer}
+.wave-loop{fill:var(--gold);fill-opacity:.055;stroke:rgba(255,184,77,.22);stroke-width:1;vector-effect:non-scaling-stroke}
+.wave-base{stroke:var(--line-2);stroke-width:1.5;fill:none;stroke-linecap:round}
+.wave-prog{stroke:var(--gold);stroke-width:1.8;fill:none;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(255,184,77,.8))}
+.wave-head{stroke:var(--gold);stroke-width:1}
+.ticks{display:flex;width:100%;overflow:hidden;padding:2px 0 0;font-family:var(--mono);font-size:8.5px;color:var(--txt-faint);user-select:none}
+.ticks span{flex:1 1 0;min-width:0;padding:1px 0;border-radius:3px;cursor:pointer;transition:.15s;text-align:center}
+.ticks span.on{color:var(--gold);background:rgba(255,184,77,.14)}
+
+.dock-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.grp{display:flex;align-items:center;gap:8px}
+.grp.mid{justify-content:center}
+.grp.right{justify-content:flex-end}
+.play-btn{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,214,140,.6);cursor:pointer;display:grid;place-items:center;color:#2A1F08;
+  background:radial-gradient(circle at 34% 28%,#FFE3AE,#FFB84D 46%,#C98A20 100%);
+  box-shadow:0 0 30px -6px rgba(255,184,77,.75), inset 0 1px 0 rgba(255,255,255,.7), inset 0 -8px 14px rgba(120,70,0,.35);
+  transition:transform .14s, box-shadow .2s}
+.play-btn:hover{transform:translateY(-1px) scale(1.02);box-shadow:0 0 40px -4px rgba(255,184,77,.9), inset 0 1px 0 rgba(255,255,255,.75)}
+.play-btn:active{transform:scale(.97)}
+.play-btn svg{width:22px;height:22px;fill:currentColor;stroke:none}
+.ctl{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--glass-2);color:var(--txt-dim);
+  display:grid;place-items:center;cursor:pointer;transition:.18s}
+.ctl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ctl:hover{color:var(--gold);border-color:rgba(255,184,77,.35);background:rgba(255,184,77,.08)}
+.ctl.on{color:var(--gold);border-color:rgba(255,184,77,.45);background:rgba(255,184,77,.13);box-shadow:0 0 18px -8px rgba(255,184,77,.9)}
+.ctl.wide{width:auto;padding:0 12px;gap:7px;font-family:var(--mono);font-size:12px;color:var(--txt-dim);display:flex;align-items:center}
+.ctl.wide b{color:var(--txt);font-weight:600;min-width:40px;text-align:right}
+.vol-cap{font-size:10.5px;letter-spacing:.14em;color:var(--txt-faint);margin-left:6px}
+
+.slider{-webkit-appearance:none;appearance:none;height:4px;border-radius:999px;background:linear-gradient(90deg,var(--gold-2),var(--gold)) no-repeat;
+  background-size:var(--p,50%) 100%;border:1px solid var(--line);cursor:pointer}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#FFF3DA;
+  box-shadow:0 0 10px rgba(255,184,77,.85),0 0 0 1px rgba(212,175,55,.9);cursor:pointer}
+.slider::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#FFF3DA;box-shadow:0 0 10px rgba(255,184,77,.85)}
+#speed{width:104px}
+#vol{width:88px}
+
+/* ---------------- 弹层 ---------------- */
+.pop{position:absolute;z-index:30;text-align:left;min-width:210px;padding:12px 14px;border-radius:14px;display:none;font-size:12.5px;color:var(--txt-dim)}
+.pop.on{display:block}
+.pop h4{margin:0 0 8px;font-size:11px;letter-spacing:.14em;color:var(--txt-faint);font-weight:500}
+.pop .row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:5px 9px;border-radius:9px;border:1px solid var(--line);background:var(--glass-2);color:var(--txt-dim);
+  font-size:11.5px;cursor:pointer;transition:.16s;white-space:nowrap}
+.chip:hover{color:var(--txt);border-color:var(--line-2)}
+.chip.on{color:var(--gold);border-color:rgba(255,184,77,.45);background:rgba(255,184,77,.12)}
+.pop button.act{display:block;width:100%;text-align:left;padding:8px 10px;margin:4px 0;border-radius:9px;border:1px solid var(--line);
+  background:var(--glass-2);color:var(--txt);font:inherit;cursor:pointer}
+.pop button.act:hover{border-color:rgba(255,184,77,.4);color:var(--gold)}
+.pop button.act small{display:block;color:var(--txt-faint);font-size:10.5px;margin-top:2px}
+.tune-row{display:flex;gap:6px;margin-top:8px}
+.tune-row button{flex:1;padding:8px 0;border-radius:9px;border:1px solid var(--line);background:var(--glass-2);color:var(--txt);
+  font:600 12px var(--mono);cursor:pointer}
+.tune-row button:hover{color:var(--gold);border-color:rgba(255,184,77,.45)}
+
+#toast{position:absolute;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:40;padding:9px 18px;border-radius:999px;
+  font-size:12.5px;color:var(--gold);background:rgba(18,24,30,.9);border:1px solid rgba(255,184,77,.35);
+  box-shadow:0 14px 40px -16px rgba(0,0,0,.9);opacity:0;pointer-events:none;transition:.22s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#busy{position:absolute;inset:0;border-radius:18px;z-index:50;display:grid;place-items:center;background:rgba(8,11,14,.62);backdrop-filter:blur(6px);font-size:14px;letter-spacing:.1em;color:var(--gold)}
+#busy.hide{display:none}
+input[type=file]{display:none}
+
+/* ---------------- 响应 ---------------- */
+/* =========================================================================
+   亮色皮肤 · 水墨留白 + 温润玉石（后置覆盖：只改亮色，暗色皮肤不动）
+   ========================================================================= */
+body.light .title-wrap{align-items:center;gap:10px}
+.seal{display:inline-grid;place-items:center;width:26px;height:34px;border-radius:4px;
+  writing-mode:vertical-rl;font-family:var(--serif);font-size:10.5px;font-weight:600;line-height:1.05;letter-spacing:.08em;
+  color:#B5493C;border:1.4px solid rgba(181,73,60,.72);background:rgba(181,73,60,.055);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);opacity:.92;user-select:none}
+body:not(.light) .seal{color:#C9604F;border-color:rgba(201,96,79,.55);background:rgba(201,96,79,.07);opacity:.85}
+
+body.light{
+  --bg0:#F7F5EE; --bg1:#EDE9DE;
+  --glass-a:rgba(252,254,250,.74); --glass-b:rgba(236,243,238,.62);
+  --glass-2:rgba(60,84,74,.035);
+  --line:rgba(160,146,112,.3); --line-2:rgba(96,116,104,.34);
+  --ink-line:rgba(46,56,50,.36);
+  --txt:#1E241F; --txt-dim:#565F56; --txt-faint:#828A7F;
+  --gold:#AE8741; --gold-2:#92703A; --copper:#A25F2C; --teal:#3E8271;
+  --f1:#3E8271; --f1-a:rgba(62,130,113,.14);   /* ① 青玉 */
+  --f2:#B07C2C; --f2-a:rgba(176,124,44,.15);   /* ② 暖珀 */
+  --f3:#5C7176; --f3-a:rgba(92,113,118,.14);   /* ③ 黛青 */
+  --f4:#B5493C; --f4-a:rgba(181,73,60,.14);    /* ④ 朱砂 */
+  --f0:#8A7355; --f0-a:rgba(138,115,85,.12);   /* p 赭石 */
+  --chip:#FDFCF6;
+  --jade:#3E8271; --jade-2:#63A391; --cinnabar:#B5493C;
+}
+body.light{
+  background:
+    radial-gradient(1100px 680px at 16% -14%, #FFFFFF 0%, transparent 66%),
+    radial-gradient(900px 520px at 52% 118%, #F1EBDD 0%, transparent 66%),
+    linear-gradient(158deg, #F8F6F0 0%, #F4F1EA 46%, #EDE9DE 100%);
+}
+body.light::after{opacity:.024}
+
+/* 卡面：青白玉毛玻璃 + 淡金描边 + 内光 */
+body.light .glass{
+  backdrop-filter:blur(12px) saturate(106%); -webkit-backdrop-filter:blur(12px) saturate(106%);
+  border:1px solid rgba(166,148,112,.34);
+  box-shadow:0 16px 32px -22px rgba(72,92,80,.42), 0 0 0 1px rgba(255,255,255,.5),
+    inset 0 1px 0 rgba(255,255,255,.95), inset 0 -26px 42px -36px rgba(120,150,134,.32)}
+body.light .bar-card{border-radius:14px}
+body.light .status,body.light .dock{border-radius:14px;border-color:rgba(166,148,112,.3)}
+body.light .status .seg + .seg::before{background:rgba(140,128,100,.28)}
+body.light .legend{border-color:rgba(166,148,112,.22);border-radius:12px}
+body.light .bar-card.live{border-color:rgba(62,130,113,.46);
+  box-shadow:0 18px 34px -24px rgba(72,92,80,.5), 0 0 0 1px rgba(62,130,113,.18),
+    0 0 42px -20px rgba(62,130,113,.55), inset 0 1px 0 rgba(255,255,255,.95)}
+body.light .bar-card.live .bar-no{color:#8E6C34}
+body.light .bar-no b{background:#8E6C34}
+
+/* 谱面：高对比 + 玉色徽章 */
+body.light .sline{stroke:rgba(34,44,38,.58);stroke-width:1}
+body.light .bline{stroke:rgba(46,56,50,.55)}
+body.light .beatline{stroke:rgba(46,56,50,.16)}
+body.light .sname{fill:#6E766C;font-weight:700}
+body.light .bnum{fill:#7A8278}
+body.light .note .badge{fill:var(--chip);fill-opacity:.96;stroke:var(--fc);stroke-opacity:.85;stroke-width:1.4}
+body.light .note .n{fill:var(--fc);opacity:.95}
+body.light .note .fret{fill:#2A312B;opacity:.78}
+body.light .note .rh{fill:#5E665C;opacity:.85;font-size:9px}
+body.light .note.on .badge{fill:var(--fc);stroke:#FFFDF8;stroke-width:1.6;filter:drop-shadow(0 2px 7px rgba(46,70,60,.28))}
+body.light .note.on .n{fill:#FFFDF6;opacity:1}
+body.light .note.on .fret{fill:#1B211C;opacity:1}
+body.light .note.on .rh{fill:#3A423B;opacity:.95}
+body.light .note.on .halo{display:none}
+
+/* 游标：暖金柔光 */
+body.light .ph{background:linear-gradient(180deg,rgba(174,135,65,0),#BE9648 12%,#E8CD93 50%,#BE9648 86%,rgba(174,135,65,0));
+  box-shadow:0 0 12px rgba(190,150,72,.7), 0 0 24px rgba(176,124,44,.35)}
+body.light .ph::before{background:#C79A4C;box-shadow:0 0 10px rgba(199,154,76,.9)}
+
+/* 和弦图 */
+body.light .cg-str,body.light .cg-fret{stroke:rgba(46,56,50,.42);stroke-width:1}
+body.light .cg-fg{fill:#FFFBF1;font-size:6.6px}
+body.light .cg-dot{stroke:rgba(255,255,255,.8);stroke-width:.9}
+body.light .cg-open{stroke:#4E5A52;stroke-width:1.1}
+body.light .cg-mute{fill:#6E766C}
+body.light .cg-base{fill:#7A8278;font-weight:700}
+body.light .chord{opacity:.7}
+body.light .chord.on .cname{color:#3E8271;text-shadow:0 0 14px rgba(62,130,113,.35)}
+body.light .cname{color:#222922}
+
+/* 指板：温润紫檀 + 玉色按点 */
+body.light .fb-board{fill:url(#fbWoodJ);filter:url(#fbDropJ)}
+body.light .fb-sheen{fill:url(#fbSheenL)}
+body.light .fb-nut{fill:url(#fbNut)}
+body.light .fb-fret{fill:url(#fbFretL);opacity:.95}
+body.light .fb-fret-sh{fill:#2A1C10;opacity:.5}
+body.light .fb-inlay{fill:url(#pearl);fill-opacity:.62}
+body.light .fb-str-core{stroke:#231A12;stroke-opacity:.85}
+body.light .fb-str-hi{stroke:#F6E9CE;stroke-opacity:.34}
+body.light .fb-fret-num{fill:#EFE4C8;opacity:.7;font-weight:700}
+body.light .fb-hold{stroke:#F3D49B;stroke-opacity:.5}
+body.light .fb-box rect{fill:rgba(255,228,176,.08);stroke:rgba(255,232,186,.9);stroke-opacity:.95;stroke-width:1.4}
+body.light .fb-dot circle{fill:var(--fc);fill-opacity:.94;stroke:rgba(255,252,242,.82);stroke-width:1.6;
+  filter:drop-shadow(0 2px 5px rgba(30,20,10,.32))}
+body.light .fb-dot text{fill:#FFFCF3}
+body.light .fb-chord .nm{color:#8E6C34;text-shadow:none;font-weight:700}
+body.light .fb-chord .lbl{color:#7A8278}
+body.light .fb-chord .pos{color:#828A7F}
+body.light .fb-head h2{font-weight:600;letter-spacing:.1em}
+
+/* 走带：波形玉色 */
+body.light .wave-base{stroke:rgba(88,110,98,.42)}
+body.light .wave-prog{stroke:#3E8271;filter:drop-shadow(0 0 3px rgba(62,130,113,.55))}
+body.light .wave-head{stroke:#B98B3E}
+body.light .wave-loop{fill:rgba(62,130,113,.07);stroke:rgba(62,130,113,.28)}
+body.light .ticks{color:#828A7F}
+body.light .ticks span.on{color:#2F6F5F;background:rgba(62,130,113,.14);font-weight:700}
+body.light .play-btn{color:#F4FBF7;border-color:rgba(255,255,255,.6);
+  background:radial-gradient(circle at 34% 26%,#9ACDBC,#3E8271 48%,#2B6354 100%);
+  box-shadow:0 0 26px -8px rgba(62,130,113,.6), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -8px 14px rgba(20,50,42,.35)}
+body.light .ctl,body.light .icon-btn{color:#4A544C}
+body.light .ctl:hover,body.light .icon-btn:hover{color:#2F6F5F;border-color:rgba(62,130,113,.35);background:rgba(62,130,113,.08)}
+body.light .ctl.on,body.light .icon-btn.on{color:#2F6F5F;border-color:rgba(62,130,113,.45);background:rgba(62,130,113,.13);
+  box-shadow:0 0 16px -8px rgba(62,130,113,.75)}
+body.light .ctl.wide b{color:#22493F}
+body.light .vol-cap{color:#7A8278}
+body.light .slider{background:linear-gradient(90deg,#8FBFB0,#3E8271) no-repeat;background-size:var(--p,50%) 100%;border-color:rgba(62,130,113,.28)}
+body.light .slider::-webkit-slider-thumb{background:#FFFDF6;box-shadow:0 0 0 1px rgba(62,130,113,.85), 0 2px 6px rgba(62,130,113,.35)}
+body.light .slider::-moz-range-thumb{background:#FFFDF6;box-shadow:0 0 0 1px rgba(62,130,113,.85)}
+body.light .icon-group{border-color:rgba(166,148,112,.28)}
+body.light .status .v.gold{color:#8E6C34}
+body.light .k{color:#828A7F}
+body.light .badge{color:#2F6F5F;border-color:rgba(62,130,113,.4);
+  background:linear-gradient(180deg,rgba(62,130,113,.14),rgba(62,130,113,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+body.light .subtitle{color:#6A736A}
+body.light .subtitle i{background:linear-gradient(90deg,transparent,rgba(62,130,113,.55))}
+
+@media (max-aspect-ratio:11/10){
+  /* 竖屏 / 窄幅：退回流式堆叠，允许滚动 */
+  html,body{height:auto;overflow:auto}
+  body{display:block}
+  #app{height:auto;min-height:100vh;grid-template-rows:auto auto auto;max-width:none}
+  .hdr{grid-template-columns:1fr;gap:10px}
+  .status{flex-wrap:wrap;gap:10px 14px;justify-content:center}
+  .status .seg + .seg::before{display:none}
+  .meter{min-width:120px}
+  .icon-group{justify-self:start}
+  .stage{grid-template-columns:1fr}
+  .bars{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-content:start}
+  .tab-pane{justify-content:flex-start}
+  .fb-pane{height:420px}
+  .dock-row{grid-template-columns:1fr;gap:10px}
+  .grp,.grp.right{justify-content:center;flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
-<div id="app"><canvas id="stage"></canvas></div>
+<!-- 远山墨韵（仅亮色显示） -->
+<svg class="mountains" viewBox="0 0 1440 810" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="mtA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#55645B" stop-opacity=".34"/>
+      <stop offset=".55" stop-color="#6C7C72" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#6C7C72" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mtB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#78877D" stop-opacity=".26"/>
+      <stop offset=".6" stop-color="#8B9A90" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#8B9A90" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="mtWash" cx=".12" cy=".05" r=".5">
+      <stop offset="0" stop-color="#586760" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#5E6C63" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="mtBlur" x="-8%" y="-30%" width="116%" height="170%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <rect width="1440" height="810" fill="url(#mtWash)"/>
+  <path filter="url(#mtBlur)" fill="url(#mtA)"
+    d="M0 262C118 196 208 110 330 128 432 143 502 206 612 218 722 230 822 108 950 88 1080 68 1200 156 1330 148L1440 140V420H0Z"/>
+  <path filter="url(#mtBlur)" fill="url(#mtB)"
+    d="M0 452C150 402 260 370 400 386 540 402 640 452 780 444 920 436 1010 380 1150 368 1270 358 1360 402 1440 394V600H0Z"/>
+</svg>
+
+<div id="app">
+  <!-- ================= 顶部标题 / 状态栏 ================= -->
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="title-wrap">
+        <h1 class="title" id="songTitle">不说</h1>
+        <span class="badge" id="styleBadge">吉他指弹</span>
+        <span class="seal" aria-hidden="true">不说</span>
+      </div>
+      <div class="subtitle"><i></i><span id="subTitle">难度：中级</span></div>
+    </div>
+
+    <div class="status glass" id="statusCard">
+      <div class="seg meter">
+        <div class="meter-top"><span class="k">小节</span><span class="v gold" id="barLabel">05</span>
+          <span class="tot">/</span><span class="tot" id="barTotal">32</span></div>
+        <div class="capsule"><i id="barFill"></i></div>
+      </div>
+      <div class="seg"><span class="k">速度</span><span class="v mono" id="bpmLabel">♩ = 120 BPM</span></div>
+      <div class="seg"><span class="v mono" id="tsLabel">4/4</span></div>
+      <div class="seg"><span class="k">调音</span><span class="tune" id="tuningLabel">标准调弦 (E A D G B E)</span></div>
+      <button class="icon-btn" id="metroBtn" title="节拍器">
+        <svg viewBox="0 0 24 24"><path d="M9.4 4h5.2l3.9 16H5.5z"/><path d="M12.8 7.5 10 16"/></svg>
+      </button>
+    </div>
+
+    <div class="icon-group glass">
+      <button class="icon-btn" id="btnSettings" title="设置 / 编配档位">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15.5" cy="12" r="2"/><circle cx="7.5" cy="17" r="2"/></svg>
+      </button>
+      <button class="icon-btn on" id="btnAudio" title="音频输出">
+        <svg viewBox="0 0 24 24"><path d="M4 10v4h3l4 3.6V6.4L7 10z"/><path d="M15 9.4a4 4 0 0 1 0 5.2"/><path d="M17.6 7a7.6 7.6 0 0 1 0 10"/></svg>
+      </button>
+      <button class="icon-btn" id="btnTuner" title="调音器">
+        <svg viewBox="0 0 24 24"><path d="M9 4v7.5a3 3 0 0 0 6 0V4"/><path d="M12 14.5V20"/><path d="M9 20h6"/></svg>
+      </button>
+      <button class="icon-btn" id="btnUser" title="个人中心">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="3.6"/><path d="M5 19.6c1.4-3.6 3.9-5.2 7-5.2s5.6 1.6 7 5.2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= 主区 ================= -->
+  <main class="stage">
+    <section class="tab-pane">
+      <div class="bars" id="bars"></div>
+      <div class="legend glass" id="legend">
+        <span class="f1"><b>①</b>食指</span><span class="f2"><b>②</b>中指</span>
+        <span class="f3"><b>③</b>无名指</span><span class="f4"><b>④</b>小指</span>
+        <span class="f0"><b>p</b>大拇指</span>
+        <i class="sep"></i>
+        <span class="rh-hint">徽章内数字 = 左手 ①-④；徽章左侧字母 = 右手 i/m/a/p（p 拇指）</span>
+      </div>
+    </section>
+
+    <aside class="fb-pane glass">
+      <div class="fb-head">
+        <div>
+          <h2>指法实时看板</h2>
+          <p>Fretboard Visualizer</p>
+        </div>
+        <div class="fb-chord"><span class="lbl">当前和弦</span><span class="nm" id="fbChord">—</span>
+          <span class="pos" id="fbPos"></span></div>
+      </div>
+      <div class="fb-body"><svg id="fretboard" viewBox="0 0 320 620" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </aside>
+  </main>
+
+  <!-- ================= 底部走带 ================= -->
+  <footer class="dock glass">
+    <div class="wave-wrap">
+      <svg id="wave" viewBox="0 0 1000 52" preserveAspectRatio="none">
+        <defs><clipPath id="waveClip"><rect id="waveClipRect" x="0" y="0" width="0" height="52"/></clipPath></defs>
+        <rect class="wave-loop" id="waveLoop" x="0" y="0" width="0" height="52"/>
+        <g class="wave-base-g"><path class="wave-base" id="waveBase" vector-effect="non-scaling-stroke"/></g>
+        <g clip-path="url(#waveClip)"><path class="wave-prog" id="waveProg" vector-effect="non-scaling-stroke"/></g>
+        <line class="wave-head" id="waveHead" x1="0" y1="0" x2="0" y2="48" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="ticks" id="ticks"></div>
+    </div>
+
+    <div class="dock-row">
+      <div class="grp">
+        <button class="ctl" id="btnPrev" title="上一小节">
+          <svg viewBox="0 0 24 24"><path d="M18 6.4v11.2L10 12z" fill="currentColor" stroke="none"/><path d="M6.4 6v12"/></svg>
+        </button>
+        <button class="play-btn" id="btnPlay" title="播放 / 暂停">
+          <svg id="playIcon" viewBox="0 0 24 24"><path d="M8.6 5.4v13.2L19.4 12z"/></svg>
+        </button>
+        <button class="ctl" id="btnNext" title="下一小节">
+          <svg viewBox="0 0 24 24"><path d="M6 6.4v11.2L14 12z" fill="currentColor" stroke="none"/><path d="M17.6 6v12"/></svg>
+        </button>
+        <button class="ctl on" id="btnLoop" title="循环本页">
+          <svg viewBox="0 0 24 24"><path d="M4.6 11a4 4 0 0 1 4-4h8.4"/><path d="M14.4 4.4 17.2 7l-2.8 2.6"/>
+          <path d="M19.4 13a4 4 0 0 1-4 4H7"/><path d="M9.6 19.6 6.8 17l2.8-2.6"/></svg>
+        </button>
+      </div>
+
+      <div class="grp mid">
+        <button class="ctl wide" id="btnSpeed" title="倍速"><span>倍速</span><b id="speedVal">1.00x</b></button>
+        <input class="slider" id="speed" type="range" min="0.5" max="1.6" step="0.05" value="1" />
+        <button class="ctl" id="btnMetro" title="节拍器">
+          <svg viewBox="0 0 24 24"><path d="M9.4 4h5.2l3.9 16H5.5z"/><path d="M12.8 7.5 10 16"/></svg>
+        </button>
+        <span class="vol-cap">音量</span>
+        <input class="slider" id="vol" type="range" min="0" max="1" step="0.02" value="0.7" />
+      </div>
+
+      <div class="grp right">
+        <button class="ctl" id="btnTheme" title="主题切换">
+          <svg viewBox="0 0 24 24"><path d="M15.6 3.6A8.2 8.2 0 1 0 20.4 14.6 6.4 6.4 0 0 1 15.6 3.6z"/></svg>
+        </button>
+        <button class="ctl" id="btnExport" title="导出谱面 JSON">
+          <svg viewBox="0 0 24 24"><path d="M12 15.5V4"/><path d="M8.4 7.6 12 4l3.6 3.6"/><path d="M5 14v4.6h14V14"/></svg>
+        </button>
+        <button class="ctl" id="btnFull" title="全屏">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4.5h4.5M20 9V4.5h-4.5M4 15v4.5h4.5M20 15v4.5h-4.5"/></svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+<!-- 弹层（在 #app 内，跟随缩放） -->
+<div class="pop glass" id="popSettings">
+  <h4>编配档位</h4>
+  <div class="row" id="levelRow"></div>
+  <h4 style="margin-top:12px">导入谱面</h4>
+  <button class="act" data-imp="img">图片谱<small>六线谱照片 / 截图（本地识别）</small></button>
+  <button class="act" data-imp="score">谱面文件<small>.json .musicxml .mid .txt</small></button>
+  <button class="act" data-imp="audio">音频扒谱<small>需先填扒谱服务地址</small></button>
+</div>
+
+<div class="pop glass" id="popTuner">
+  <h4>标准调弦 · 点击试听</h4>
+  <div class="tune-row" id="tuneRow"></div>
+</div>
 
 <input id="fileImg" type="file" accept="image/*" />
 <input id="fileScore" type="file" accept=".json,.musicxml,.xml,.mid,.midi,.txt,.tab" />
 <input id="fileAudio" type="file" accept="audio/*" />
-
-<div id="menu" class="hide">
-  <div class="sheet">
-    <h3>导入</h3>
-    <div class="hint">谱源 · 图片 / 文件 / 音频</div>
-    <div id="menuList">
-      <button data-act="img">图片谱<span>六线谱照片 / 截图（本地识别）</span></button>
-      <button data-act="score">谱面文件<span>.json .musicxml .mid .txt</span></button>
-      <button data-act="audio">音频<span>发给扒谱服务</span></button>
-      <button data-act="server">扒谱服务地址<span>http://192.168.1.5:8000</span></button>
-    </div>
-    <div id="menuServer" class="hide">
-      <input id="serverInput" type="text" placeholder="http://192.168.1.5:8000" />
-      <div class="row">
-        <button id="serverSave" class="primary">存</button>
-        <button id="serverClear">清</button>
-        <button data-act="back">返</button>
-      </div>
-    </div>
-    <div class="row"><button data-act="close">合上</button></div>
-  </div>
-</div>
 <div id="busy" class="hide">处理中…</div>
+<div id="toast"></div>
+</div>
 
 <script src="js/model.js"></script>
 <script src="js/importers.js"></script>
 <script src="js/ocr.js"></script>
 <script>
-/* =========================================================================
-   P3 艺术版渲染器 · 1920×1080 横屏
-   墨纸 / 雕版 / 金缮 / 留白
-   ========================================================================= */
-const VW = 1920, VH = 1080;
-const cv = document.getElementById('stage');
-const ctx = cv.getContext('2d');
-function fitCanvas() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = VW * dpr; cv.height = VH * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-fitCanvas(); window.addEventListener('resize', fitCanvas);
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const pad = n => String(n).padStart(2, '0');
 
-/* ---------------- 主题：墨纸（默认）/ 宣纸 ---------------- */
-const THEMES = {
-  ink: {
-    bgA: '#1C1714', bgB: '#100D0B',
-    ink: '#F3EDE2', dim: 'rgba(243,237,226,0.60)', faint: 'rgba(243,237,226,0.30)',
-    line: 'rgba(243,237,226,0.36)', gold: '#C8A96A', goldDim: 'rgba(200,169,106,0.55)',
-    seal: '#B33A2E', jade: '#8FA6A3', shadow: 'rgba(0,0,0,0.55)',
-    woodA: '#1A1410', woodB: '#0E0A08', light: 'rgba(255,236,196,0.10)',
-  },
-  paper: {
-    bgA: '#F3EDE2', bgB: '#E4DBC8',
-    ink: '#1E1A17', dim: 'rgba(30,26,23,0.62)', faint: 'rgba(30,26,23,0.34)',
-    line: 'rgba(30,26,23,0.38)', gold: '#A8863F', goldDim: 'rgba(168,134,63,0.6)',
-    seal: '#B33A2E', jade: '#6F8582', shadow: 'rgba(60,45,25,0.22)',
-    woodA: '#2A211B', woodB: '#171210', light: 'rgba(255,244,220,0.14)',
-  }
+/* ===================== 1. 数据层（零依赖兜底 + Model 优先） ===================== */
+const M = window.Model || null;
+const OPEN = (M && M.OPEN_MIDI) || [64, 59, 55, 50, 45, 40];
+const SHAPES = (M && M.SHAPES) || {
+  'Em7': [7, 8, 7, 9, 7, 7], 'Dm7': [5, 6, 5, 7, 5, -1],
+  'Cmaj7': [7, 8, 9, 9, 10, 8], 'B7': [2, 0, 2, 1, 2, -1],
 };
-let themeName = new URLSearchParams(location.search).get('theme') === 'paper' ? 'paper' : 'ink';
-document.body.style.background = ({ ink: '#100D0B', paper: '#E4DBC8' })[themeName];
-const T = () => THEMES[themeName];
+function fingerMap(frets) {
+  const u = [...new Set(frets.filter(f => f > 0))].sort((a, b) => a - b);
+  return frets.map(f => (f > 0 ? Math.min(u.indexOf(f) + 1, 4) : 0));
+}
+const FINGERS = (M && M.FINGERS) || Object.fromEntries(Object.entries(SHAPES).map(([k, v]) => [k, fingerMap(v)]));
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const midiName = m => NOTE_NAMES[((m % 12) + 12) % 12];
 
-/* 字体 */
-const F_SERIF = '"Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong",Georgia,"Times New Roman",serif';
-const F_NUM = 'Georgia,"Times New Roman","Noto Serif",serif';
-const F_HAND = '"Kaiti SC","STKaiti","KaiTi",Georgia,"Times New Roman",serif';
-
-/* ---------------- 纹理：纸 / 木 ---------------- */
-function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-let paperPattern = null, woodPattern = null;
-function buildTextures() {
-  // 纸：噪点 + 纤维
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const g = c.getContext('2d');
-  const r = rng(7);
-  for (let i = 0; i < 9000; i++) {
-    g.fillStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 250 : 0},${r() > 0.5 ? 240 : 0},${(r() * 0.05).toFixed(3)})`;
-    g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1);
+/* 32 小节演示谱：和声行进 Em7→Dm7 / Cmaj7→B7 循环 8 遍 */
+function demoScore() {
+  const prog = [['Em7', 'Dm7'], ['Cmaj7', 'B7'], ['Em7', 'Dm7'], ['Cmaj7', 'B7']];
+  const pats = [
+    { s: [5],      rh: ['p'] },
+    { s: [2, 3],   rh: ['i', 'm'] },
+    { s: [5, 4],   rh: ['p', 'a'] },
+    { s: [2, 3, 1], rh: ['i', 'm', 'a'] },
+  ];
+  const bars = [];
+  for (let b = 0; b < 32; b++) {
+    const pair = prog[b % 4];
+    const beats = [];
+    for (let i = 0; i < 4; i++) {
+      const ch = pair[i < 2 ? 0 : 1];
+      const frets = SHAPES[ch], fingers = FINGERS[ch] || fingerMap(frets);
+      let bass = 5; for (let k = 5; k >= 0; k--) if (frets[k] >= 0) { bass = k; break; }
+      const p = pats[i];
+      const strs = p.s.map(s => (s === 5 ? bass : s));
+      beats.push({
+        chord: ch,
+        notes: strs.filter(s => frets[s] >= 0).map((s, k) => ({
+          string: s + 1, fret: frets[s], finger: fingers[s],
+          midi: OPEN[s] + frets[s], rh: p.rh[k] || 'p',
+        })),
+      });
+    }
+    bars.push({ no: b + 1, beats });
   }
-  for (let i = 0; i < 60; i++) {
-    g.strokeStyle = `rgba(255,250,235,${(r() * 0.05).toFixed(3)})`;
-    g.lineWidth = 0.6;
-    g.beginPath();
-    const x = r() * 256, y = r() * 256;
-    g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 90, y + (r() - 0.5) * 20); g.stroke();
-  }
-  paperPattern = ctx.createPattern(c, 'repeat');
-
-  // 木：竖向木纹
-  const w = document.createElement('canvas'); w.width = 256; w.height = 256;
-  const wg = w.getContext('2d');
-  for (let i = 0; i < 90; i++) {
-    const x = r() * 256, a = 0.03 + r() * 0.06;
-    wg.strokeStyle = r() > 0.5 ? `rgba(255,220,170,${a})` : `rgba(0,0,0,${a})`;
-    wg.lineWidth = 0.6 + r() * 2.2;
-    wg.beginPath(); wg.moveTo(x, 0);
-    wg.bezierCurveTo(x + r() * 10 - 5, 90, x + r() * 12 - 6, 170, x + r() * 6 - 3, 256);
-    wg.stroke();
-  }
-  woodPattern = ctx.createPattern(w, 'repeat');
+  return { title: '不说', sub: '难度：中级', style: '吉他指弹', bpm: 120, timeSig: '4/4', tuning: OPEN.slice(), bars };
 }
 
-/* ---------------- 数据 ---------------- */
-const M = window.Model;
-let S = M.demoScore();
-let level = 4;
-let prevChord = '', prevNotes = [];
+/* ===================== 2. 状态（唯一时间源 state.beat） ===================== */
+let score = null, level = 4, totalBeats = 0, page = 0;
+const state = { beat: 0, playing: false, bpm: 120, speed: 1, loop: true, metro: false, vol: 0.7, sound: true };
+const cache = { bar: -1, beat: -1, chord: '', playing: null };
 
-/* 手写批注（每小节几条，静态） */
-const MARKS = [
-  { bar: 0, beat: 0.15, text: 'let ring', kind: 'hand' },
-  { bar: 0, beat: 2.4, text: 'rubato', kind: 'hand' },
-  { bar: 0, beat: 1.95, text: 'v', kind: 'breath' },
-  { bar: 1, beat: 0.1, text: 'B 把位', kind: 'pencil' },
-  { bar: 1, beat: 2.5, text: 'poco cresc.', kind: 'hand' },
-  { bar: 2, beat: 0.2, text: 'let ring', kind: 'hand' },
-  { bar: 3, beat: 1.9, text: 'v', kind: 'breath' },
-];
+/* ===================== 3. 几何常量（改版只动这里） ===================== */
+const TAB = { vbW: 230, vbH: 214, L: 24, R: 224, y0: 28, dy: 29 };
+const beatX = k => TAB.L + (TAB.R - TAB.L) * (k + 0.5) / 4;
+const beatPX = k => (TAB.L + (TAB.R - TAB.L) * k / 4) / TAB.vbW * 100;
 
-const beatsPerBar = 4;
-const totalBeats = () => S.bars.length * beatsPerBar;
-function notesFor(barIdx, beatIdx) {
-  const bar = S.bars[barIdx];
-  if (!bar) return [];
-  const b = bar.beats[beatIdx];
-  return b ? M.arrangeNotes(b.notes, beatIdx, level) : [];
+/* ===================== 4. 和弦图 ===================== */
+function chordSVG(name) {
+  const frets = SHAPES[name]; if (!frets) return '';
+  const fingers = FINGERS[name] || fingerMap(frets);
+  const nz = frets.filter(f => f > 0);
+  const minF = nz.length ? Math.min(...nz) : 0;
+  const base = minF <= 1 ? 0 : minF;
+  const X = i => 17 + i * 10.8, Y = r => 21 + r * 11.5;
+  let g = '';
+  for (let i = 0; i < 6; i++) g += `<line class="cg-str" x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(4)}"/>`;
+  for (let r = 0; r <= 4; r++) g += `<line class="cg-fret" x1="${X(0)}" y1="${Y(r)}" x2="${X(5)}" y2="${Y(r)}"/>`;
+  if (base > 0) g += `<text class="cg-base" x="4" y="${Y(0) + 10}">${base}</text>`;
+  frets.forEach((f, i) => {
+    const x = X(i);
+    if (f < 0) g += `<text class="cg-mute" x="${x}" y="${Y(0) - 6}">×</text>`;
+    else if (f === 0) g += `<circle class="cg-open" cx="${x}" cy="${Y(0) - 9.5}" r="2.5"/>`;
+    else {
+      const r = base > 0 ? f - base : f - 1, y = Y(r) + 5.7, fg = fingers[i] || 0;
+      g += `<circle class="cg-dot f${fg}" cx="${x}" cy="${y}" r="4.5"/>`
+        + `<text class="cg-fg" x="${x}" y="${y + 3}">${fg || ''}</text>`;
+    }
+  });
+  return `<svg class="chord-svg" viewBox="0 0 84 78">${g}</svg>`;
 }
-function chordAt(barIdx, beatIdx) {
-  const bar = S.bars[barIdx];
-  const b = bar && bar.beats[beatIdx];
-  return (b && b.chord) || '';
+
+/* ===================== 5. 六线谱 ===================== */
+function staffSVG(bar) {
+  const names = (score.tuning || OPEN).map(midiName);
+  let g = '';
+  for (let s = 0; s < 6; s++) {
+    g += `<line class="sline" x1="${TAB.L}" y1="${TAB.y0 + s * TAB.dy}" x2="${TAB.R}" y2="${TAB.y0 + s * TAB.dy}"/>`;
+    g += `<text class="sname" x="6" y="${TAB.y0 + s * TAB.dy + 3.3}">${names[s]}</text>`;
+  }
+  const top = TAB.y0 - 10, bot = TAB.y0 + 5 * TAB.dy + 10;
+  g += `<line class="bline" x1="${TAB.L}" y1="${top}" x2="${TAB.L}" y2="${bot}"/>`;
+  g += `<line class="bline" x1="${TAB.R}" y1="${top}" x2="${TAB.R}" y2="${bot}"/>`;
+  for (let k = 1; k < 4; k++) {
+    const x = TAB.L + (TAB.R - TAB.L) * k / 4;
+    g += `<line class="beatline" x1="${x}" y1="${top}" x2="${x}" y2="${bot}"/>`;
+  }
+  bar.beats.forEach((bt, k) => {
+    const x = beatX(k);
+    (bt.notes || []).forEach(n => {
+      const f = n.finger || 0;
+      const cls = (f >= 1 && f <= 4) ? 'f' + f : 'f0';
+      const y = TAB.y0 + (n.string - 1) * TAB.dy;
+      const glyph = n.fret === 0 ? '0' : (f > 0 ? String(f) : '·');
+      g += `<g class="note ${cls}" data-beat="${k}" transform="translate(${x.toFixed(1)},${y})">`
+        + `<circle class="halo" r="15.5"/><circle class="badge" r="11"/>`
+        + `<text class="n" y="4">${glyph}</text>`
+        + `<text class="fret" x="15.5" y="4.2">${n.fret}</text>`
+        + `<text class="rh" x="-15" y="3.6">${n.rh || ''}</text>`
+        + `</g>`;
+    });
+  });
+  for (let k = 0; k < 4; k++) {
+    g += `<text class="bnum" x="${beatX(k).toFixed(1)}" y="${TAB.y0 + 5 * TAB.dy + 32}">${k + 1}</text>`;
+  }
+  return `<svg class="staff" viewBox="0 0 ${TAB.vbW} ${TAB.vbH}">${g}</svg>`;
 }
 
-/* ---------------- 音频 ---------------- */
-let ac = null, recDest = null, master = null;
+/* ===================== 6. 卡片与分页 ===================== */
+function buildCard(bar, idx) {
+  const el = document.createElement('article');
+  el.className = 'bar-card glass';
+  el.dataset.bar = idx;
+  const chords = [];
+  bar.beats.forEach(b => { if (b.chord && !chords.includes(b.chord)) chords.push(b.chord); });
+  el.innerHTML =
+    `<div class="bar-top">
+       <div class="bar-no mono"><b></b>${pad(bar.no)}</div>
+       <div class="chords">${chords.map(c =>
+         `<div class="chord" data-chord="${c}"><span class="cname">${c}</span>${chordSVG(c)}</div>`).join('')}</div>
+     </div>
+     <div class="staff-wrap">${staffSVG(bar)}<i class="ph"></i></div>`;
+  return el;
+}
+
+function renderPage(p) {
+  page = p;
+  const host = $('#bars');
+  host.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const bar = score.bars[p * 4 + i];
+    if (!bar) {
+      const ph = document.createElement('div');
+      ph.className = 'bar-card ghost';
+      host.appendChild(ph);
+    } else host.appendChild(buildCard(bar, p * 4 + i));
+  }
+  paint(true);
+}
+
+/* ===================== 7. 指板 ===================== */
+const FB = { y0: 30, xRight: 280, gap: 44, r: 14.5 };
+let fbFy = [];
+function buildFretboard() {
+  const svg = $('#fretboard');
+  fbFy = [FB.y0];
+  for (let f = 1; f <= 13; f++) fbFy.push(fbFy[f - 1] + 48 * Math.pow(0.945, f - 1));
+  const bottom = fbFy[13] + 34;
+  const sx = i => FB.xRight - i * FB.gap;           // i=0 → 1 弦（高音）
+  let g = '';
+  g += `<defs>
+    <linearGradient id="fbWood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#171009"/><stop offset=".14" stop-color="#2A1B12"/>
+      <stop offset=".3" stop-color="#1C120B"/><stop offset=".46" stop-color="#2E1E14"/>
+      <stop offset=".62" stop-color="#1A1009"/><stop offset=".78" stop-color="#2B1B12"/>
+      <stop offset=".92" stop-color="#180F09"/><stop offset="1" stop-color="#120B07"/>
+    </linearGradient>
+    <linearGradient id="fbFret" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E7EDF1"/><stop offset=".55" stop-color="#9AA5AC"/>
+      <stop offset="1" stop-color="#5A646B"/>
+    </linearGradient>
+    <linearGradient id="fbNut" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E4D8BC"/><stop offset="1" stop-color="#8B7C5E"/>
+    </linearGradient>
+    <linearGradient id="fbSheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".045"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="pearl" cx=".35" cy=".3" r=".8">
+      <stop offset="0" stop-color="#FFFDF6"/><stop offset=".6" stop-color="#D9CFBA"/><stop offset="1" stop-color="#9C8F78"/>
+    </radialGradient>
+    <linearGradient id="fbWoodL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F0D6A8"/><stop offset=".16" stop-color="#EBC994"/>
+      <stop offset=".34" stop-color="#F2D9AE"/><stop offset=".52" stop-color="#E5BE88"/>
+      <stop offset=".7" stop-color="#EFD3A4"/><stop offset=".86" stop-color="#E8C48F"/>
+      <stop offset="1" stop-color="#E0B47C"/>
+    </linearGradient>
+    <linearGradient id="fbFretL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset=".42" stop-color="#A9B3BA"/>
+      <stop offset="1" stop-color="#5E686F"/>
+    </linearGradient>
+    <linearGradient id="fbNutL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF4"/><stop offset="1" stop-color="#C9B78F"/>
+    </linearGradient>
+    <linearGradient id="fbSheenL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="pearlL" cx=".35" cy=".3" r=".8">
+      <stop offset="0" stop-color="#8C7752"/><stop offset=".6" stop-color="#5E4C31"/><stop offset="1" stop-color="#3B2E1D"/>
+    </radialGradient>
+    <linearGradient id="fbWoodJ" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6A4A2D"/><stop offset=".15" stop-color="#8A6440"/>
+      <stop offset=".32" stop-color="#5F4227"/><stop offset=".48" stop-color="#8C6743"/>
+      <stop offset=".64" stop-color="#63452A"/><stop offset=".8" stop-color="#87613D"/>
+      <stop offset=".93" stop-color="#5C3F26"/><stop offset="1" stop-color="#7B5938"/>
+    </linearGradient>
+    <filter id="fbDropJ" x="-20%" y="-10%" width="140%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#4A3418" flood-opacity=".34"/>
+    </filter>
+    <filter id="fbDropL" x="-20%" y="-10%" width="140%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#6B4E25" flood-opacity=".28"/>
+    </filter>
+    <filter id="fbDrop" x="-20%" y="-10%" width="140%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".6"/>
+    </filter>
+  </defs>`;
+  g += `<rect class="fb-board" x="30" y="12" width="280" height="${bottom}" rx="7" fill="url(#fbWood)" filter="url(#fbDrop)"/>`;
+  g += `<rect class="fb-sheen" x="30" y="12" width="280" height="${bottom}" rx="7" fill="url(#fbSheen)"/>`;
+  // 琴枕
+  g += `<rect class="fb-nut" x="27" y="18" width="286" height="11" rx="3" fill="url(#fbNut)"/>`;
+  // 品丝
+  for (let f = 1; f <= 13; f++) {
+    g += `<rect class="fb-fret" x="29" y="${(fbFy[f] - 1.6).toFixed(1)}" width="282" height="3.2" fill="url(#fbFret)" opacity=".88"/>`;
+    g += `<rect class="fb-fret-sh" x="29" y="${(fbFy[f] + 1.6).toFixed(1)}" width="282" height="2.4" fill="#000" opacity=".42"/>`;
+  }
+  // 品记
+  [3, 5, 7, 9].forEach(f => {
+    const y = (fbFy[f - 1] + fbFy[f]) / 2;
+    g += `<circle class="fb-inlay" cx="170" cy="${y.toFixed(1)}" r="7"/>`;
+  });
+  { const y = (fbFy[11] + fbFy[12]) / 2;
+    g += `<circle class="fb-inlay" cx="134" cy="${y.toFixed(1)}" r="7"/><circle class="fb-inlay" cx="206" cy="${y.toFixed(1)}" r="7"/>`; }
+  // 品位号
+  [3, 5, 7, 9, 12].forEach(f => {
+    const y = (fbFy[f - 1] + fbFy[f]) / 2 + 3;
+    g += `<text class="fb-fret-num" x="23" y="${y.toFixed(1)}">${f}</text>`;
+  });
+  // 琴弦：暗芯 + 高光（缠弦更粗、更暗）
+  for (let i = 0; i < 6; i++) {
+    const w = 3.6 - i * 0.42;
+    g += `<line class="fb-str-core" x1="${sx(i)}" y1="16" x2="${sx(i)}" y2="${bottom}" stroke="#0C1014" stroke-opacity=".85" stroke-width="${(w + 1.2).toFixed(2)}" stroke-linecap="round"/>`;
+    g += `<line class="fb-str fb-str-hi" data-str="${i + 1}" x1="${sx(i)}" y1="16" x2="${sx(i)}" y2="${bottom}" stroke="#D6DFE6" stroke-opacity="${(0.26 + i * 0.05).toFixed(2)}" stroke-width="${(w * 0.62).toFixed(2)}" stroke-linecap="round"/>`;
+  }
+  // 动态层
+  g += `<g id="fbDyn"></g>`;
+  svg.innerHTML = g;
+}
+
+function fbStringX(stringNo) { return FB.xRight - (stringNo - 1) * FB.gap; }
+
+function updateFretboard(chord, notes) {
+  const dyn = $('#fbDyn');
+  $('#fbChord').textContent = chord || '—';
+  const names = (score.tuning || OPEN).map(midiName);
+  $('#tuningLabel').textContent = (names.join(' ') === 'E B G D A E' ? '标准调弦 (E A G D A E)' : '调弦 (' + names.join(' ') + ')');
+  if (!chord || !SHAPES[chord]) { dyn.innerHTML = ''; $('#fbPos').textContent = ''; return; }
+  const frets = SHAPES[chord], fingers = FINGERS[chord] || fingerMap(frets);
+  let g = '';
+  $('#fbPos').textContent = '';
+  // 正在响的弦 → 高亮
+  (notes || []).forEach(n => {
+    g += `<line class="fb-hold" x1="${fbStringX(n.string)}" y1="14" x2="${fbStringX(n.string)}" y2="${fbFy[13] + 34}" stroke-width="${(5 + (6 - n.string) * 0.8).toFixed(1)}" stroke-linecap="round"/>`;
+  });
+  const nz = frets.filter(f => f > 0);
+  if (nz.length) {
+    const lo = Math.min(...nz), hi = Math.max(...nz);
+    const y1 = fbFy[lo - 1], y2 = fbFy[hi];
+    g += `<g class="fb-box"><rect x="31" y="${(y1 - 5).toFixed(1)}" width="278" height="${(y2 - y1 + 10).toFixed(1)}" rx="10"/></g>`;
+    const posEl = $('#fbPos'); if (posEl) posEl.textContent = '第 ' + lo + '–' + hi + ' 品';
+  }
+  frets.forEach((f, i) => {
+    const x = fbStringX(i + 1);
+    if (f < 0) return;
+    if (f === 0) { g += `<circle class="fb-ring" cx="${x}" cy="${fbFy[0] + 22}" r="10"/>`; return; }
+    const y = (fbFy[f - 1] + fbFy[f]) / 2;
+    const fg = fingers[i] || 0;
+    g += `<g class="fb-dot f${fg || 0}" transform="translate(${x},${y.toFixed(1)})">`
+      + `<circle r="${FB.r}"/><text y="5">${fg || ''}</text></g>`;
+  });
+  dyn.innerHTML = g;
+}
+
+/* ===================== 8. 波形 + 刻度 ===================== */
+function waveAmp(i) {
+  const x = Math.sin(i * 0.71) * 0.5 + Math.sin(i * 1.93 + 1.2) * 0.32 + Math.sin(i * 3.37 + 0.6) * 0.18;
+  return Math.min(1, Math.abs(x) * 1.05 + 0.12);
+}
+function drawWave() {
+  const n = score.bars.length * 8, H = 52, mid = H / 2, step = 1000 / n;
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const h = Math.max(1.6, waveAmp(i) * 19);
+    d += `M${(i * step + step * 0.5).toFixed(1)} ${(mid - h).toFixed(1)}v${(2 * h).toFixed(1)}`;
+  }
+  $('#waveBase').setAttribute('d', d);
+  $('#waveProg').setAttribute('d', d);
+  const ticks = $('#ticks');
+  ticks.innerHTML = '';
+  score.bars.forEach((b, i) => {
+    const s = document.createElement('span');
+    s.textContent = pad(b.no);
+    s.dataset.i = i;
+    s.addEventListener('click', () => { seekBeat(i * 4); });
+    ticks.appendChild(s);
+  });
+}
+
+/* ===================== 9. 音频引擎 ===================== */
+let ac = null, master = null;
 function ensureAudio() {
   if (ac) return;
   const AC = window.AudioContext || window.webkitAudioContext;
-  ac = new AC();
-  master = ac.createGain(); master.gain.value = 0.7;
-  master.connect(ac.destination);
-  recDest = ac.createMediaStreamDestination(); master.connect(recDest);
-}
-function pluck(midi) {
-  if (!ac) return;
-  const f = 440 * Math.pow(2, ((midi || 60) - 69) / 12);
-  const t = ac.currentTime;
-  const o1 = ac.createOscillator(); o1.type = 'triangle'; o1.frequency.value = f;
-  const o2 = ac.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = f * 2;
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.2, t + 0.006);
-  g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(2800, t); lp.frequency.exponentialRampToValueAtTime(650, t + 0.7);
-  const g2 = ac.createGain(); g2.gain.value = 0.28;
-  o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(master);
-  o1.start(t); o2.start(t); o1.stop(t + 1.2); o2.stop(t + 1.2);
-}
-
-/* ---------------- 状态 ---------------- */
-const state = { beat: 0, playing: false, speed: 1, loopBar: false, lastT: 0, toast: '', toastUntil: 0 };
-const hits = [];
-const hit = (x, y, w, h, action) => hits.push({ x, y, w, h, action });
-
-/* ---------------- 几何 ---------------- */
-const TAB = { x0: 70, barW: 318, gap: 40, y0: 520, gapY: 52 };
-const tabY = i => TAB.y0 + i * TAB.gapY;
-const SIDE = { x: 1520, y: 150, w: 360, h: 750 };
-const BOARD = { x: 1556, y: 230, w: 288, gap: 57.6, top: 230, fretGap: 50, frets: 13 };
-
-/* ---------------- 基础绘制 ---------------- */
-function rr(x, y, w, h, r) {
-  ctx.beginPath(); ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
-function text(str, x, y, font, color, align = 'left', baseline = 'alphabetic') {
-  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = baseline;
-  ctx.fillText(str, x, y);
-}
-
-/* ---------------- 背景 ---------------- */
-function drawBackground() {
-  const t = T();
-  const g = ctx.createLinearGradient(0, 0, 0, VH);
-  g.addColorStop(0, t.bgA); g.addColorStop(1, t.bgB);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-
-  if (paperPattern) {
-    ctx.save(); ctx.globalAlpha = themeName === 'ink' ? 0.9 : 0.7;
-    ctx.fillStyle = paperPattern; ctx.fillRect(0, 0, VW, VH); ctx.restore();
-  }
-  // 窗光：左上角一片冷光（维米尔）
-  const l = ctx.createRadialGradient(300, -80, 40, 300, -80, 900);
-  l.addColorStop(0, themeName === 'ink' ? 'rgba(190,215,225,0.08)' : 'rgba(255,255,255,0.35)');
-  l.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = l; ctx.fillRect(0, 0, VW, VH);
-  // 暗角
-  const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.35, VW / 2, VH / 2, VH * 0.95);
-  v.addColorStop(0, 'rgba(0,0,0,0)');
-  v.addColorStop(1, themeName === 'ink' ? 'rgba(0,0,0,0.45)' : 'rgba(90,70,40,0.18)');
-  ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
-}
-
-/* ---------------- 抬头 ---------------- */
-function drawHeader(barNo, barIdx) {
-  const t = T();
-
-  // 曲名（宋体题跋）
-  text(S.title || '未命名', 70, 100, `500 58px ${F_SERIF}`, t.ink);
-  const w = ctx.measureText(S.title || '未命名').width;
-  text(S.sub || '吉他指弹', 70 + w + 22, 96, `400 22px ${F_SERIF}`, t.dim);
-
-  // 朱砂小印「指弹」
-  const sx = 70 + w + 22 + 100, sy = 60;
-  ctx.save();
-  ctx.shadowColor = 'rgba(179,58,46,0.35)'; ctx.shadowBlur = 10;
-  rr(sx, sy, 44, 44, 5); ctx.fillStyle = t.seal; ctx.fill();
-  ctx.restore();
-  text('指', sx + 12, sy + 20, `500 17px ${F_SERIF}`, '#F7F1E6');
-  text('弹', sx + 12, sy + 40, `500 17px ${F_SERIF}`, '#F7F1E6');
-
-  // 谱头信息
-  text(`小节 ${String(barNo).padStart(2, '0')}／${S.bars.length}`, 560, 90, `400 20px ${F_SERIF}`, t.dim);
-  text('4/4', 760, 90, `400 20px ${F_NUM}`, t.dim);
-  text('♩ = ' + Math.round(S.bpm * state.speed), 820, 90, `400 20px ${F_NUM}`, t.dim);
-
-  // 声部开关（L1–L4）
-  const lx = 1120, step = 96;
-  M.LEVELS.forEach((L, i) => {
-    const x = lx + i * step;
-    const active = L.id === level;
-    ctx.strokeStyle = active ? t.gold : t.line; ctx.lineWidth = active ? 2.4 : 1.2;
-    ctx.beginPath(); ctx.moveTo(x, 66); ctx.lineTo(x, 78); ctx.stroke();  // 刻痕
-    text('L' + L.id, x + 10, 101, `400 16px ${F_NUM}`, active ? t.gold : t.faint);
-    if (active) {
-      ctx.strokeStyle = t.gold; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(x, 108); ctx.lineTo(x + 54, 108); ctx.stroke();
-    }
-    hit(x - 10, 60, 72, 52, 'level:' + L.id);
-  });
-
-  // 藏印式菜单
-  const mx = 1832, my = 84;
-  ctx.save();
-  ctx.shadowColor = themeName === 'ink' ? 'rgba(200,169,106,0.35)' : 'rgba(120,90,40,0.3)'; ctx.shadowBlur = 10;
-  ctx.beginPath(); ctx.arc(mx, my, 26, 0, Math.PI * 2);
-  ctx.fillStyle = themeName === 'ink' ? 'rgba(200,169,106,0.12)' : 'rgba(168,134,63,0.12)'; ctx.fill();
-  ctx.restore();
-  ctx.beginPath(); ctx.arc(mx, my, 26, 0, Math.PI * 2);
-  ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1.4; ctx.stroke();
-  text('印', mx, my + 8, `400 22px ${F_SERIF}`, t.gold, 'center');
-  hit(mx - 30, my - 30, 60, 60, 'import');
-}
-
-/* ---------------- 纸面长卷与浪脊 ---------------- */
-function drawWaves(top, bottom) {
-  const t = T();
-  ctx.save();
-  for (let k = 0; k < 4; k++) {
-    ctx.beginPath();
-    const base = top + 40 + k * (bottom - top - 60) / 4;
-    ctx.moveTo(40, base);
-    for (let x = 40; x <= 1490; x += 12) {
-      const y = base + Math.sin(x * 0.006 + k * 1.3) * 7 + Math.sin(x * 0.013 + k) * 3.2;
-      ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = t.jade; ctx.globalAlpha = 0.05 + k * 0.012; ctx.lineWidth = 1.1; ctx.stroke();
-  }
-  ctx.restore();
-}
-
-/* ---------------- 雕版弦线 / 小节线 ---------------- */
-function engravedLine(x1, y, x2, w, alpha) {
-  const t = T();
-  ctx.strokeStyle = t.line; ctx.globalAlpha = alpha;
-  ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
-  ctx.globalAlpha = alpha * 0.4; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(x1, y + 1.6); ctx.lineTo(x2, y + 1.6); ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-function barLine(x, yTop, yBot, strong) {
-  const t = T();
-  ctx.strokeStyle = t.ink; ctx.globalAlpha = strong ? 0.75 : 0.5; ctx.lineWidth = strong ? 2 : 1.2;
-  ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
-  ctx.globalAlpha = 0.25; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(x + 2, yTop); ctx.lineTo(x + 2, yBot); ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-
-/* ---------------- 迷你和弦图 ---------------- */
-function miniChord(ch, x, y) {
-  const t = T();
-  const shape = ch && M.SHAPES[ch];
-  if (!shape) return;
-  const fingers = M.FINGERS[ch];
-  const gy = y, gx = x, dw = 15, dh = 15;
-  const minFret = Math.min(...shape.filter(f => f > 0));
-  const start = minFret <= 1 ? 1 : minFret;
-  ctx.strokeStyle = t.line; ctx.lineWidth = 1;
-  for (let i = 0; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(gx + i * dw, gy); ctx.lineTo(gx + i * dw, gy + 4 * dh); ctx.stroke(); }
-  for (let j = 0; j <= 4; j++) { ctx.beginPath(); ctx.moveTo(gx, gy + j * dh); ctx.lineTo(gx + 5 * dw, gy + j * dh); ctx.stroke(); }
-  for (let s = 0; s < 6; s++) {
-    const f = shape[s], px = gx + (5 - s) * dw;
-    if (f < 0) text('×', px, gy - 4, `400 11px ${F_NUM}`, t.faint, 'center');
-    else if (f === 0) { ctx.beginPath(); ctx.arc(px, gy - 7, 2.6, 0, Math.PI * 2); ctx.strokeStyle = t.faint; ctx.lineWidth = 1; ctx.stroke(); }
-    else {
-      const py = gy + (f - start) * dh + dh / 2;
-      ctx.beginPath(); ctx.arc(px, py, 4.6, 0, Math.PI * 2); ctx.fillStyle = t.gold; ctx.fill();
-      if (fingers[s]) text(String(fingers[s]), px, py + 2.2, `700 6.5px ${F_NUM}`, '#15100C', 'center');
-    }
-  }
-  text(String(start), gx - 6, gy + 15, `400 12px ${F_NUM}`, t.faint, 'right');
-}
-
-/* ---------------- 六线谱 ---------------- */
-function drawTab(curBar, curBeat, gb) {
-  const t = T();
-  const first = curBar - (curBar % 4);
-  const bars = [0, 1, 2, 3].map(k => first + k).filter(b => b < S.bars.length);
-  const yTop = tabY(0) - 16, yBot = tabY(5) + 16;
-
-  // 当前小节的柔光
-  const curX = TAB.x0 + (curBar - first) * (TAB.barW + TAB.gap);
-  const glow = ctx.createRadialGradient(curX + TAB.barW / 2, (yTop + yBot) / 2, 40, curX + TAB.barW / 2, (yTop + yBot) / 2, 380);
-  glow.addColorStop(0, themeName === 'ink' ? 'rgba(200,169,106,0.10)' : 'rgba(163,129,60,0.12)');
-  glow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = glow; ctx.fillRect(curX - 200, yTop - 120, TAB.barW + 400, yBot - yTop + 240);
-
-  bars.forEach((bi, k) => {
-    const bx = TAB.x0 + k * (TAB.barW + TAB.gap);
-    const bar = S.bars[bi];
-    const dimmed = bar !== undefined && bi !== curBar;
-
-    // 小节号（题注）
-    text(String(bar.no).padStart(2, '0'), bx, 302, `italic 400 22px ${F_SERIF}`, t.faint);
-    // 小节线
-    barLine(bx, yTop - 18, yBot + 18, true);
-    barLine(bx + TAB.barW, yTop - 18, yBot + 18, bi === S.bars.length - 1);
-
-    ctx.save();
-    if (dimmed) ctx.globalAlpha = 0.66;
-
-    // 弦线
-    for (let i = 0; i < 6; i++) engravedLine(bx + 1, tabY(i), bx + TAB.barW - 1, 1.0 - i * 0.1, 0.5);
-
-    // 和弦题名 + 迷你图 + 小音符
-    for (let b = 0; b < beatsPerBar; b++) {
-      const cx = bx + TAB.barW * (b + 0.5) / beatsPerBar;
-      const ch = chordAt(bi, b);
-      const prev = b > 0 ? chordAt(bi, b - 1) : (bi > 0 ? chordAt(bi - 1, 3) : '');
-      if (ch && ch !== prev) {
-        text(ch, cx - 20, 350, `500 24px ${F_SERIF}`, t.ink);
-        const w = ctx.measureText(ch).width;
-        ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(cx - 20, 360); ctx.lineTo(cx - 20 + w, 360); ctx.stroke();
-        miniChord(ch, cx - 14, 368);
-      }
-    }
-
-    // 拍网格与音符
-    for (let b = 0; b < beatsPerBar; b++) {
-      const cx = bx + TAB.barW * (b + 0.5) / beatsPerBar;
-      const isCur = bi === curBar && b === curBeat;
-      const notes = notesFor(bi, b);
-      // 弱化的拍点小字
-      text(String(b + 1), cx, yBot + 76, `400 14px ${F_NUM}`, isCur ? t.gold : t.faint, 'center');
-
-      // 拍网格（极淡）
-      ctx.strokeStyle = t.line; ctx.globalAlpha = (dimmed ? 0.05 : 0.08); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx, tabY(0)); ctx.lineTo(cx, tabY(5)); ctx.stroke();
-      ctx.globalAlpha = 1;
-
-      if (!notes.length) continue;
-
-      // 符干：一拍一根，贯穿该拍最高/最低音
-      const ys = notes.map(n => tabY(n.string - 1));
-      const topY = Math.min(...ys), botY = Math.max(...ys);
-      const stemX = cx + 20;
-      ctx.strokeStyle = t.ink; ctx.globalAlpha = dimmed ? 0.4 : 0.75; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(stemX, botY + 4); ctx.lineTo(stemX, topY - 66); ctx.stroke();
-      ctx.globalAlpha = 1;
-      // 符尾（八分）
-      const dur = notes[0].dur || 1;
-      if (dur < 1) {
-        ctx.beginPath();
-        ctx.moveTo(stemX, topY - 66);
-        ctx.quadraticCurveTo(stemX + 22, topY - 56, stemX + 12, topY - 34);
-        ctx.strokeStyle = t.ink; ctx.lineWidth = 2; ctx.stroke();
-      }
-      // 附点
-      if (dur === 1.5 || dur === 3) { ctx.beginPath(); ctx.arc(stemX + 12, topY - 52, 2.4, 0, Math.PI * 2); ctx.fillStyle = t.ink; ctx.fill(); }
-
-      notes.forEach(n => {
-        const y = tabY(n.string - 1);
-        // 数字底：擦掉琴弦（雕版感）
-        ctx.fillStyle = themeName === 'ink' ? '#14100D' : '#EDE5D5';
-        ctx.fillRect(cx - 17, y - 18, 34, 30);
-        // 品位数字
-        text(String(n.fret), cx, y + 9, `500 28px ${F_NUM}`, isCur ? t.gold : t.ink, 'center');
-        // 左手手指：圆圈徽记（①②③④），紧贴品位数字左上
-        if (n.finger) {
-          const fx = cx - 21, fy = y - 15;
-          ctx.beginPath(); ctx.arc(fx, fy, 10, 0, Math.PI * 2);
-          ctx.fillStyle = themeName === 'ink' ? 'rgba(143,166,163,0.16)' : 'rgba(111,133,130,0.14)';
-          ctx.fill();
-          ctx.strokeStyle = t.jade; ctx.lineWidth = 1.2; ctx.stroke();
-          text(String(n.finger), fx, fy + 4.4, `600 13px ${F_NUM}`, t.jade, 'center');
-        }
-        // 右手拨弦字母（下方）
-        if (n.rh) text(n.rh, cx - 22, y + 8, `italic 400 14px ${F_NUM}`, t.dim, 'right');
-        // 技巧记号
-        if (n.tech === 'h') text('H', cx + 18, y + 6, `italic 400 14px ${F_NUM}`, t.gold, 'left');
-        if (n.tech === 'p') text('P', cx + 18, y + 6, `italic 400 14px ${F_NUM}`, t.gold, 'left');
-        if (n.tech === 's') text('S', cx + 18, y + 6, `italic 400 14px ${F_NUM}`, t.gold, 'left');
-      });
-      // 低音声部：把低音数字加粗一点（内外声部层次）
-      const bass = notes.reduce((a, n) => (n.string > a.string ? n : a), notes[0]);
-      if (bass && bass !== notes[0]) {
-        text(String(bass.fret), cx, tabY(bass.string - 1) + 9, `600 28px ${F_NUM}`, isCur ? t.gold : t.ink, 'center');
-      }
-    }
-    ctx.restore();
-  });
-
-  // 左手手指图例（①=食指 ②=中指 ③=无名指 ④=小指）
-  const FINGER_NAMES = ['', '食指', '中指', '无名指', '小指'];
-  let flx = 70;
-  for (let f = 1; f <= 4; f++) {
-    ctx.beginPath(); ctx.arc(flx + 10, yBot + 112, 10, 0, Math.PI * 2);
-    ctx.strokeStyle = t.jade; ctx.lineWidth = 1.2; ctx.stroke();
-    text(String(f), flx + 10, yBot + 116.4, `600 13px ${F_NUM}`, t.jade, 'center');
-    text(FINGER_NAMES[f], flx + 26, yBot + 117, `400 15px ${F_SERIF}`, t.faint);
-    flx += 96;
-  }
-
-  // 金缮游标
-  const cxb = TAB.x0 + (curBar - first) * (TAB.barW + TAB.gap) + TAB.barW * (curBeat + 0.5) / beatsPerBar;
-  ctx.save();
-  ctx.shadowColor = 'rgba(200,169,106,0.8)'; ctx.shadowBlur = 26;
-  ctx.strokeStyle = t.gold; ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.moveTo(cxb, yTop - 60); ctx.lineTo(cxb, yBot + 40); ctx.stroke();
-  ctx.restore();
-  // 墨滴
-  ctx.beginPath(); ctx.ellipse(cxb, yBot + 46, 4.5, 8, 0, 0, Math.PI * 2); ctx.fillStyle = t.gold; ctx.fill();
-
-  // 手写批注
-  MARKS.forEach(m => {
-    if (m.bar !== curBar - first + 0 && m.bar !== curBar - first) return;
-    const bxx = TAB.x0 + m.bar * (TAB.barW + TAB.gap) + TAB.barW * m.beat / beatsPerBar;
-    const y = m.kind === 'breath' ? 484 : 452;
-    if (m.kind === 'breath') {
-      ctx.strokeStyle = t.dim; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(bxx - 5, y + 8); ctx.lineTo(bxx, y - 2); ctx.lineTo(bxx + 5, y + 8); ctx.stroke();
-    } else {
-      text(m.text, bxx, y, `italic 400 ${m.kind === 'pencil' ? 20 : 22}px ${F_HAND}`,
-        m.kind === 'pencil' ? t.faint : t.dim);
-    }
-  });
-}
-
-/* ---------------- 指法注疏（侧板） ---------------- */
-function drawSide(curChord, notes, prevChordName) {
-  const t = T();
-  const { x, y, w, h } = SIDE;
-
-  text('指法注疏', x + 4, y + 26, `400 18px ${F_SERIF}`, t.faint);
-
-  // 面板（木）
-  ctx.save();
-  ctx.shadowColor = t.shadow; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
-  rr(x, y + 40, w, h - 40, 4); ctx.fillStyle = t.woodA; ctx.fill();
-  ctx.restore();
-  if (woodPattern) {
-    ctx.save(); rr(x, y + 40, w, h - 40, 4); ctx.clip();
-    ctx.fillStyle = woodPattern; ctx.globalAlpha = 0.9;
-    ctx.fillRect(x, y + 40, w, h - 40); ctx.restore();
-  }
-  rr(x, y + 40, w, h - 40, 4);
-  ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1; ctx.stroke();
-
-  // 指板几何：6 弦竖排，13 品
-  const stringGap = 42, by0 = y + 80;
-  const fretGap = 50;
-  const stringsX = i => x + 68 + i * stringGap;
-  const fretY = f => by0 + f * fretGap;
-
-  for (let i = 0; i < 6; i++) {
-    ctx.strokeStyle = 'rgba(240,228,206,0.52)';
-    ctx.lineWidth = 0.9 + i * 0.35;
-    ctx.beginPath(); ctx.moveTo(stringsX(i), by0); ctx.lineTo(stringsX(i), by0 + 12 * fretGap); ctx.stroke();
-  }
-  for (let f = 0; f <= 12; f++) {
-    ctx.strokeStyle = 'rgba(200,169,106,0.55)'; ctx.lineWidth = f === 0 ? 4 : 1.4;
-    ctx.beginPath(); ctx.moveTo(stringsX(0) - 8, fretY(f)); ctx.lineTo(stringsX(5) + 8, fretY(f)); ctx.stroke();
-    if (f > 0) text(String(f), stringsX(0) - 16, fretY(f - 1) + fretGap / 2 + 5, `400 13px ${F_NUM}`, 'rgba(240,228,206,0.45)', 'right');
-  }
-
-  // 把位框（当前把位 ±）
-  ctx.save();
-  ctx.setLineDash([6, 5]); ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1.2;
-  rr(stringsX(0) - 16, fretY(5), stringsX(5) - stringsX(0) + 32, fretGap * 4, 4); ctx.stroke();
-  ctx.restore();
-
-  // 上一指型残影 + 金线滑移
-  const ghost = prevChordName && M.SHAPES[prevChordName];
-  if (ghost) {
-    ghost.forEach((f, si) => {
-      if (f <= 0) return;
-      const gx = stringsX(si), gy = fretY(f - 1) + fretGap / 2;
-      ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(240,228,206,0.42)'; ctx.lineWidth = 1.2; ctx.stroke();
-    });
-  }
-
-  // 当前按弦点
-  notes.forEach(n => {
-    const gx = stringsX(n.string - 1), gy = fretY(Math.min(11, Math.max(0, n.fret - 1))) + fretGap / 2;
-    ctx.save(); ctx.shadowColor = t.gold; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.arc(gx, gy, 13, 0, Math.PI * 2);
-    ctx.fillStyle = t.gold; ctx.fill(); ctx.restore();
-    text(String(n.finger || n.fret), gx, gy + 5, `600 15px ${F_NUM}`, '#17110C', 'center');
-
-    // 滑移金线：从残影位置连过来
-    if (ghost) {
-      const f0 = ghost[n.string - 1];
-      if (f0 > 0 && f0 !== n.fret) {
-        const gy0 = fretY(f0 - 1) + fretGap / 2;
-        ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(gx, gy0); ctx.lineTo(gx, gy); ctx.stroke();
-      }
-    }
-  });
-
-  // 根音 / 低音 标记
-  if (notes.length) {
-    const bass = notes.reduce((a, n) => (n.string > a.string ? n : a));
-    ctx.beginPath(); ctx.arc(stringsX(bass.string - 1), fretY(Math.min(11, Math.max(0, bass.fret - 1))) + fretGap / 2, 18, 0, Math.PI * 2);
-    ctx.strokeStyle = t.jade; ctx.lineWidth = 1.4; ctx.stroke();
-  }
-}
-
-/* ---------------- 底部走带 ---------------- */
-function drawTransport() {
-  const t = T();
-  const railY = 990, x0 = 150, x1 = 1850;
-
-  // 走带轨道（黄铜细线）
-  ctx.strokeStyle = t.line; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(x0, railY); ctx.lineTo(x1, railY); ctx.stroke();
-  // 已走部分
-  const prog = Math.min(1, state.beat / Math.max(1, totalBeats()));
-  ctx.strokeStyle = t.goldDim; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x0, railY); ctx.lineTo(x0 + (x1 - x0) * prog, railY); ctx.stroke();
-  // 唱针
-  ctx.save(); ctx.shadowColor = t.gold; ctx.shadowBlur = 12;
-  ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * prog, railY, 7, 0, Math.PI * 2);
-  ctx.fillStyle = t.gold; ctx.fill(); ctx.restore();
-  hit(x0, railY - 26, x1 - x0, 52, 'seek');
-
-  // 播放（三角）
-  const px = 98, py = railY;
-  ctx.beginPath();
-  if (state.playing) { ctx.moveTo(px - 8, py - 11); ctx.lineTo(px + 10, py - 4); ctx.lineTo(px - 8, py + 4); ctx.closePath(); }
-  else { ctx.moveTo(px - 8, py - 11); ctx.lineTo(px + 10, py); ctx.lineTo(px - 8, py + 11); ctx.closePath(); }
-  ctx.fillStyle = state.playing ? t.gold : t.ink; ctx.fill();
-  hit(px - 30, py - 30, 60, 60, 'play');
-
-  // 文案（乐谱页脚）
-  text('♩ = ' + Math.round(S.bpm * state.speed) + ' BPM', 70, 1040, `400 17px ${F_NUM}`, t.faint);
-  text('4/4', 240, 1040, `400 17px ${F_NUM}`, t.faint);
-  text(S.tuning ? '标准调弦' : '', 320, 1040, `400 17px ${F_SERIF}`, t.faint);
-  text(state.loopBar ? '循环 · 小节' : '循环', 470, 1040, `400 17px ${F_SERIF}`, state.loopBar ? t.gold : t.faint);
-  hit(455, 1016, 70, 40, 'loop');
-  text(state.speed.toFixed(2) + '×', 600, 1040, `400 17px ${F_NUM}`, t.faint);
-  hit(585, 1016, 70, 40, 'speed');
-  text('导出', 700, 1040, `400 17px ${F_SERIF}`, t.faint);
-  hit(685, 1016, 64, 40, 'export');
-  text('主题', 790, 1040, `400 17px ${F_SERIF}`, t.faint);
-  hit(775, 1016, 64, 40, 'theme');
-}
-
-/* ---------------- 主绘制 ---------------- */
-function draw() {
-  const t = T();
-  hits.length = 0;
-  drawBackground();
-
-  const tb = Math.max(1, totalBeats());
-  const gb = Math.min(state.beat, tb - 0.001);
-  const barIdx = Math.min(S.bars.length - 1, Math.floor(gb / beatsPerBar));
-  const beatInBar = Math.floor(gb % beatsPerBar);
-  const chord = chordAt(barIdx, beatInBar);
-  const notes = notesFor(barIdx, beatInBar);
-
-  drawWaves(300, 900);
-  drawHeader(S.bars[barIdx].no || barIdx + 1, barIdx);
-  drawTab(barIdx, beatInBar, gb);
-  drawSide(chord, notes, prevChord);
-  drawTransport();
-
-  // 进度：换和弦时记下上一个和弦做残影
-  if (chord && chord !== prevChord) prevChord = chord;
-
-  if (state.toast && performance.now() < state.toastUntil) {
-    ctx.font = `400 22px ${F_SERIF}`;
-    const tw = ctx.measureText(state.toast).width + 56;
-    ctx.fillStyle = themeName === 'ink' ? 'rgba(243,237,226,0.94)' : 'rgba(30,26,23,0.9)';
-    rr(VW / 2 - tw / 2, VH - 128, tw, 54, 2); ctx.fill();
-    text(state.toast, VW / 2, VH - 92, `400 22px ${F_SERIF}`, themeName === 'ink' ? '#1E1A17' : '#F3EDE2', 'center');
-  }
-}
-
-/* ---------------- 循环 ---------------- */
-function loop(ts) {
-  if (!state.lastT) state.lastT = ts;
-  const dt = Math.min((ts - state.lastT) / 1000, 0.1);
-  state.lastT = ts;
-  if (state.playing) {
-    const prev = state.beat;
-    state.beat += dt * (S.bpm / 60) * state.speed;
-    if (Math.floor(state.beat) !== Math.floor(prev)) {
-      if (state.loopBar) {
-        const barStart = Math.floor(prev / beatsPerBar) * beatsPerBar;
-        if (Math.floor(state.beat) >= barStart + beatsPerBar) state.beat = barStart;
-      } else if (state.beat >= totalBeats()) state.beat = 0;
-      const idx = Math.floor(state.beat);
-      const bar = Math.min(Math.floor(idx / beatsPerBar), S.bars.length - 1);
-      notesFor(bar, idx % beatsPerBar).forEach((n, i) => setTimeout(() => pluck(n.midi || 60), i * 16));
-    }
-  }
-  draw();
-  requestAnimationFrame(loop);
-}
-
-/* ---------------- 交互 ---------------- */
-function toast(msg) { state.toast = msg; state.toastUntil = performance.now() + 2400; }
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
-
-function act(action, px) {
-  if (action === 'play') { ensureAudio(); if (ac.state === 'suspended') ac.resume(); state.playing = !state.playing; }
-  else if (action === 'loop') state.loopBar = !state.loopBar;
-  else if (action === 'speed') { const i = SPEEDS.indexOf(state.speed); state.speed = SPEEDS[(i + 1) % SPEEDS.length]; }
-  else if (action === 'theme') { themeName = themeName === 'ink' ? 'paper' : 'ink'; document.body.style.background = THEMES[themeName].bgB; }
-  else if (action === 'seek') { const p = Math.min(1, Math.max(0, (px - 150) / 1700)); state.beat = p * totalBeats(); }
-  else if (action.startsWith('level:')) { level = parseInt(action.slice(6), 10) || level; }
-  else if (action === 'import') openMenu();
-  else if (action === 'export') toggleRecord();
-}
-
-cv.addEventListener('click', ev => {
-  const r = cv.getBoundingClientRect();
-  const x = (ev.clientX - r.left) / r.width * VW;
-  const y = (ev.clientY - r.top) / r.height * VH;
-  for (const h of hits) if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { act(h.action, x); return; }
-  // 点谱面跳拍
-  if (y > 420 && y < 860) {
-    const cur = Math.floor(state.beat / beatsPerBar);
-    const first = cur - (cur % 4);
-    for (let k = 0; k < 4; k++) {
-      const bx = TAB.x0 + k * (TAB.barW + TAB.gap);
-      if (x >= bx && x <= bx + TAB.barW && first + k < S.bars.length) {
-        const b = Math.min(3, Math.floor((x - bx) / (TAB.barW / beatsPerBar)));
-        state.beat = (first + k) * beatsPerBar + b;
-      }
-    }
-  }
-});
-
-/* ---------------- 菜单 / 导入 ---------------- */
-const menu = document.getElementById('menu');
-const menuList = document.getElementById('menuList');
-const menuServer = document.getElementById('menuServer');
-const serverInput = document.getElementById('serverInput');
-function openMenu() { menu.classList.remove('hide'); menuList.classList.remove('hide'); menuServer.classList.add('hide'); }
-function closeMenu() { menu.classList.add('hide'); }
-menu.addEventListener('click', ev => {
-  const el = ev.target.closest('[data-act]');
-  if (ev.target === menu) return closeMenu();
-  if (!el) return;
-  const a = el.getAttribute('data-act');
-  if (a === 'close') closeMenu();
-  else if (a === 'back') { menuServer.classList.add('hide'); menuList.classList.remove('hide'); }
-  else if (a === 'img') document.getElementById('fileImg').click();
-  else if (a === 'score') document.getElementById('fileScore').click();
-  else if (a === 'audio') document.getElementById('fileAudio').click();
-  else if (a === 'server') { menuList.classList.add('hide'); menuServer.classList.remove('hide'); serverInput.value = localStorage.getItem('gtm_server') || ''; }
-});
-document.getElementById('serverSave').addEventListener('click', () => {
-  localStorage.setItem('gtm_server', serverInput.value.trim().replace(/\/$/, '')); closeMenu(); toast('已存');
-});
-document.getElementById('serverClear').addEventListener('click', () => { localStorage.removeItem('gtm_server'); serverInput.value = ''; toast('已清'); });
-
-const busy = document.getElementById('busy');
-const setBusy = txt => { if (!txt) busy.classList.add('hide'); else { busy.textContent = txt; busy.classList.remove('hide'); } };
-function applyScore(sc, msg) {
-  S = sc; state.beat = 0; state.playing = false; prevChord = '';
-  toast(msg || ('已载入：' + (sc.title || '未命名')));
-}
-
-document.getElementById('fileScore').addEventListener('change', async ev => {
-  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
-  if (!f) return;
-  setBusy('解析 ' + f.name + ' …');
+  if (!AC) return;
   try {
-    const sc = await Importers.importFile(f);
-    applyScore(sc, '已载入 ' + f.name + '（' + sc.bars.length + ' 小节）');
-  } catch (e) { toast('导入失败：' + (e && e.message ? e.message : e)); }
-  setBusy(''); closeMenu();
+    ac = new AC();
+    master = ac.createGain();
+    master.gain.value = state.vol;
+    master.connect(ac.destination);
+  } catch (e) { ac = null; master = null; state.sound = false; }
+}
+function pluck(midi, when, gain) {
+  if (!ac || !state.sound) return;
+  const f = 440 * Math.pow(2, (midi - 69) / 12), t = ac.currentTime + (when || 0);
+  const o1 = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+  o1.type = 'triangle'; o1.frequency.value = f;
+  o2.type = 'sine'; o2.frequency.value = f * 2.004;
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(4600, t); lp.frequency.exponentialRampToValueAtTime(850, t + 0.55);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain || 0.22, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0006, t + 1.25);
+  o1.connect(g); o2.connect(g); g.connect(lp); lp.connect(master);
+  o1.start(t); o2.start(t); o1.stop(t + 1.3); o2.stop(t + 1.3);
+}
+function tick(accent) {
+  if (!ac) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'square'; o.frequency.value = accent ? 1760 : 1180;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(accent ? 0.14 : 0.07, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.08);
+}
+function tone(freq) { // 调音器
+  ensureAudio(); if (!ac) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 1.1);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 1.2);
+}
+
+/* ===================== 10. 渲染循环 ===================== */
+const stage = { bar: -1, beat: -1 };
+let lastTs = 0, lastIntBeat = -1;
+
+function paint(force) {
+  if (!score) return;
+  const b = Math.min(state.beat, totalBeats - 0.0005);
+  const barIdx = Math.floor(b / 4), inBar = b - barIdx * 4;
+  const bi = Math.floor(inBar), frac = inBar - bi;
+  const bar = score.bars[barIdx];
+  if (!bar) return;
+
+  const pg = Math.floor(barIdx / 4);
+  if (pg !== page) { renderPage(pg); }
+
+  // 头部
+  $('#barLabel').textContent = pad(bar.no);
+  $('#barTotal').textContent = pad(score.bars.length);
+  $('#barFill').style.width = (b / totalBeats * 100).toFixed(2) + '%';
+
+  // 走带
+  const clipW = b / totalBeats * 1000;
+  $('#waveClipRect').setAttribute('width', clipW.toFixed(1));
+  $('#waveHead').setAttribute('x1', clipW.toFixed(1));
+  $('#waveHead').setAttribute('x2', clipW.toFixed(1));
+  const lp = $('#waveLoop'), lStart = page * 16 / totalBeats * 1000, lEnd = Math.min(1, (page * 16 + 16) / totalBeats) * 1000;
+  lp.setAttribute('x', lStart.toFixed(1)); lp.setAttribute('width', Math.max(0, lEnd - lStart).toFixed(1));
+  const tk = $('#ticks').children;
+  if (tk.length) for (let i = 0; i < tk.length; i++) tk[i].classList.toggle('on', i === barIdx);
+
+  // 卡片：光晕 + 播放线
+  const cards = $$('#bars .bar-card');
+  let active = null;
+  cards.forEach(c => { const isAct = +c.dataset.bar === barIdx; c.classList.toggle('live', isAct); if (isAct) active = c; });
+  if (active) {
+    const ph = active.querySelector('.ph');
+    if (ph) ph.style.setProperty('--px', ((TAB.L + (TAB.R - TAB.L) * ((bi + frac) / 4)) / TAB.vbW * 100).toFixed(3));
+  }
+
+  if (force || stage.bar !== barIdx || stage.beat !== bi) {
+    stage.bar = barIdx; stage.beat = bi;
+    const chord = (bar.beats[bi] || {}).chord || '';
+    if (active) {
+      active.querySelectorAll('.note').forEach(n => n.classList.toggle('on', +n.dataset.beat === bi));
+      active.querySelectorAll('.chord').forEach(c => c.classList.toggle('on', c.dataset.chord === chord));
+    }
+    updateFretboard(chord, (bar.beats[bi] || {}).notes);
+  }
+}
+
+function frame(ts) {
+  const dt = lastTs ? Math.min(0.06, (ts - lastTs) / 1000) : 0;
+  lastTs = ts;
+  if (state.playing && score) {
+    state.beat += dt * (state.bpm / 60) * state.speed;
+    const pStart = page * 16, pEnd = Math.min(totalBeats, pStart + 16);
+    if (state.loop && state.beat >= pEnd) state.beat = pStart;
+    if (state.beat >= totalBeats) {
+      if (state.loop) state.beat = 0; else { state.beat = totalBeats - 0.001; setPlaying(false); }
+    }
+    const ib = Math.floor(state.beat);
+    if (ib !== lastIntBeat) {
+      lastIntBeat = ib;
+      const bar = score.bars[Math.floor(ib / 4)];
+      const bt = bar && bar.beats[ib % 4];
+      if (bt) {
+        (bt.notes || []).forEach(n => pluck(n.midi));
+        if (state.metro) tick(ib % 4 === 0);
+      }
+    }
+  }
+  paint(false);
+  requestAnimationFrame(frame);
+}
+
+/* ===================== 11. 交互 ===================== */
+function setPlaying(v) {
+  state.playing = v;
+  $('#playIcon').innerHTML = v
+    ? '<rect x="8.4" y="5.6" width="3.2" height="12.8" rx="1"/><rect x="13" y="5.6" width="3.2" height="12.8" rx="1"/>'
+    : '<path d="M8.6 5.4v13.2L19.4 12z"/>';
+  if (v) { ensureAudio(); if (ac && ac.state === 'suspended') ac.resume(); }
+}
+function seekBeat(beat) {
+  state.beat = Math.max(0, Math.min(totalBeats - 0.001, beat));
+  lastIntBeat = Math.floor(state.beat);
+  const pg = Math.floor(Math.floor(state.beat / 4) / 4);
+  if (pg !== page) renderPage(pg); else paint(true);
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('on'), 1800);
+}
+function setBusy(msg) { const el = $('#busy'); if (!msg) el.classList.add('hide'); else { el.textContent = msg; el.classList.remove('hide'); } }
+
+$('#btnPlay').addEventListener('click', () => setPlaying(!state.playing));
+$('#btnPrev').addEventListener('click', () => { const b = Math.floor(state.beat / 4); seekBeat(Math.max(0, b - 1) * 4); });
+$('#btnNext').addEventListener('click', () => { const b = Math.floor(state.beat / 4); seekBeat(Math.min(score.bars.length - 1, b + 1) * 4); });
+$('#btnLoop').addEventListener('click', e => { state.loop = !state.loop; e.currentTarget.classList.toggle('on', state.loop); toast(state.loop ? '循环本页' : '顺序播放'); });
+$('#btnMetro').addEventListener('click', e => { state.metro = !state.metro; e.currentTarget.classList.toggle('on', state.metro); $('#metroBtn').classList.toggle('on', state.metro); ensureAudio(); });
+$('#metroBtn').addEventListener('click', () => $('#btnMetro').click());
+$('#btnAudio').addEventListener('click', e => {
+  state.sound = !state.sound; e.currentTarget.classList.toggle('on', state.sound);
+  toast(state.sound ? '音频输出：开' : '音频输出：静音');
 });
 
-document.getElementById('fileImg').addEventListener('change', ev => {
+const speedEl = $('#speed'), volEl = $('#vol');
+function syncSlider(el) {
+  const p = (el.value - el.min) / (el.max - el.min) * 100;
+  el.style.setProperty('--p', p + '%');
+}
+speedEl.addEventListener('input', () => {
+  state.speed = +speedEl.value; syncSlider(speedEl);
+  $('#speedVal').textContent = state.speed.toFixed(2) + 'x';
+});
+$('#btnSpeed').addEventListener('click', () => { speedEl.value = 1; speedEl.dispatchEvent(new Event('input')); toast('倍速复位 1.00x'); });
+volEl.addEventListener('input', () => {
+  state.vol = +volEl.value; syncSlider(volEl);
+  if (master) master.gain.value = state.vol;
+  if (state.vol > 0 && !state.sound) { state.sound = true; $('#btnAudio').classList.add('on'); }
+});
+$('#btnTheme').addEventListener('click', () => { document.body.classList.toggle('light'); toast(document.body.classList.contains('light') ? '宣纸主题' : '墨夜主题'); });
+$('#btnFull').addEventListener('click', () => {
+  const d = document;
+  if (!d.fullscreenElement) (d.documentElement.requestFullscreen || (() => {})).call(d.documentElement);
+  else d.exitFullscreen && d.exitFullscreen();
+});
+$('#btnExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(score, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (score.title || 'score') + '.score.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast('已导出谱面 JSON');
+});
+
+// 波形点击 / 拖动跳转
+(function () {
+  const svg = $('#wave');
+  const seek = ev => {
+    const r = svg.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+    seekBeat(x * totalBeats);
+  };
+  let dragging = false;
+  svg.addEventListener('pointerdown', e => { dragging = true; svg.setPointerCapture(e.pointerId); seek(e); });
+  svg.addEventListener('pointermove', e => { if (dragging) seek(e); });
+  svg.addEventListener('pointerup', () => { dragging = false; });
+})();
+
+// 键盘
+window.addEventListener('keydown', e => {
+  if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); setPlaying(!state.playing); }
+  if (e.code === 'ArrowRight') $('#btnNext').click();
+  if (e.code === 'ArrowLeft') $('#btnPrev').click();
+});
+
+// 弹层
+function popToggle(pop, anchor) {
+  const open = pop.classList.contains('on');
+  $$('.pop').forEach(p => p.classList.remove('on'));
+  if (open) return;
+  const r = anchor.getBoundingClientRect(), a = $('#app').getBoundingClientRect();
+  const k = document.body.classList.contains('fit') ? (parseFloat(getComputedStyle($('#app')).getPropertyValue('--s')) || 1) : 1;
+  const W = document.body.classList.contains('fit') ? 1440 : a.width / k;
+  const pw = 268;
+  let left = (r.right - a.left) / k - pw;
+  if (left < 12) left = 12;
+  if (left + pw > W - 12) left = W - 12 - pw;
+  pop.style.top = ((r.bottom - a.top) / k + 10) + 'px';
+  pop.style.left = left + 'px';
+  pop.classList.add('on');
+}
+$('#btnSettings').addEventListener('click', e => popToggle($('#popSettings'), e.currentTarget));
+$('#btnTuner').addEventListener('click', e => popToggle($('#popTuner'), e.currentTarget));
+$('#btnUser').addEventListener('click', () => toast('个人中心：练习记录 ' + score.bars.length + ' 小节 · 本地模式'));
+document.addEventListener('pointerdown', e => {
+  if (e.target.closest('.pop') || e.target.closest('.icon-btn')) return;
+  $$('.pop').forEach(p => p.classList.remove('on'));
+});
+
+// 编配档位
+const LEVELS = (M && M.LEVELS) || [
+  { id: 1, name: '骨架' }, { id: 2, name: '根音' }, { id: 3, name: '分解' }, { id: 4, name: '完整' },
+];
+let baseScore = null;
+function buildLevels() {
+  const row = $('#levelRow'); row.innerHTML = '';
+  LEVELS.forEach(l => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (l.id === level ? ' on' : '');
+    b.textContent = 'L' + l.id + ' ' + l.name;
+    b.title = l.desc || '';
+    b.addEventListener('click', () => {
+      level = l.id;
+      if (M && M.arrange) score = M.arrange(baseScore, level);
+      else score = baseScore;
+      totalBeats = score.bars.length * 4;
+      state.beat = Math.min(state.beat, totalBeats - 1);
+      buildLevels(); renderPage(Math.floor(Math.floor(state.beat / 4) / 4));
+      toast('档位 L' + level + ' · ' + l.name);
+    });
+    row.appendChild(b);
+  });
+}
+
+// 调音器
+function buildTuner() {
+  const row = $('#tuneRow'); row.innerHTML = '';
+  const names = (score.tuning || OPEN).map(midiName);
+  (score.tuning || OPEN).forEach((m, i) => {
+    const b = document.createElement('button');
+    b.textContent = names[i];
+    b.title = '第 ' + (i + 1) + ' 弦 · ' + names[i];
+    b.addEventListener('click', () => tone(440 * Math.pow(2, (m - 69) / 12)));
+    row.appendChild(b);
+  });
+}
+
+// 导入
+$('#popSettings').addEventListener('click', e => {
+  const btn = e.target.closest('[data-imp]'); if (!btn) return;
+  const which = btn.dataset.imp;
+  if (which === 'img') $('#fileImg').click();
+  if (which === 'score') $('#fileScore').click();
+  if (which === 'audio') $('#fileAudio').click();
+});
+
+function applyScore(sc, msg) {
+  if (!sc || !Array.isArray(sc.bars) || !sc.bars.length) { toast('谱面为空'); return; }
+  baseScore = sc; score = (M && M.arrange) ? M.arrange(sc, level) : sc;
+  totalBeats = score.bars.length * 4;
+  state.beat = 0; setPlaying(false);
+  $('#songTitle').textContent = sc.title || '未命名';
+  $('#styleBadge').textContent = sc.style || '吉他指弹';
+  $('#subTitle').textContent = sc.sub || '难度：中级';
+  state.bpm = sc.bpm || 120;
+  $('#bpmLabel').textContent = '♩ = ' + state.bpm + ' BPM';
+  $('#tsLabel').textContent = sc.timeSig || '4/4';
+  drawWave(); buildTuner(); buildLevels();
+  renderPage(0);
+  toast(msg || '已载入');
+  $$('.pop').forEach(p => p.classList.remove('on'));
+}
+
+$('#fileScore').addEventListener('change', async ev => {
   const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
-  if (!f) return;
+  if (!f || !window.Importers) return;
+  setBusy('解析 ' + f.name + ' …');
+  try { applyScore(await Importers.importFile(f), '已载入 ' + f.name); }
+  catch (e) { toast('导入失败：' + (e && e.message ? e.message : e)); }
+  setBusy('');
+});
+$('#fileImg').addEventListener('change', ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (!f || !window.OCR) return;
   setBusy('识别图片…');
   const img = new Image();
   img.onload = () => {
-    try {
-      const sc = OCR.ocrTabImage(img);
-      applyScore(sc, '识别完成：' + sc._ocr.blobs + ' 个音');
-    } catch (e) { toast('识别失败：' + (e && e.message ? e.message : e)); }
-    setBusy(''); URL.revokeObjectURL(img.src); closeMenu();
+    try { applyScore(OCR.ocrTabImage(img), '识别完成'); }
+    catch (e) { toast('识别失败：' + (e && e.message ? e.message : e)); }
+    setBusy(''); URL.revokeObjectURL(img.src);
   };
   img.onerror = () => { setBusy(''); toast('图片打不开'); };
   img.src = URL.createObjectURL(f);
 });
-
-document.getElementById('fileAudio').addEventListener('change', async ev => {
+$('#fileAudio').addEventListener('change', async ev => {
   const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
   if (!f) return;
   const srv = (localStorage.getItem('gtm_server') || '').replace(/\/$/, '');
-  if (!srv) { setBusy(''); toast('先填扒谱服务地址'); closeMenu(); return; }
+  if (!srv) { toast('先填扒谱服务地址'); return; }
   setBusy('上传 ' + f.name + ' …');
   try {
     const fd = new FormData(); fd.append('file', f);
@@ -784,35 +1280,46 @@ document.getElementById('fileAudio').addEventListener('change', async ev => {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     applyScore(await res.json(), '扒谱完成');
   } catch (e) { toast('扒谱失败：' + (e && e.message ? e.message : e)); }
-  setBusy(''); closeMenu();
+  setBusy('');
 });
 
-/* 录制 */
-let recorder = null;
-function toggleRecord() {
-  if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
-  ensureAudio();
-  const stream = cv.captureStream(60);
-  if (recDest) recDest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
-  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
-  recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
-  const chunks = [];
-  recorder.ondataavailable = e => chunks.push(e.data);
-  recorder.onstop = () => {
-    const blob = new Blob(chunks, { type: 'video/webm' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = 'guitar-tab-motion.webm'; a.click(); recorder = null; toast('已导出');
-  };
-  recorder.start(); toast('录制中… 再点一次导出结束');
-  if (!state.playing) { state.beat = 0; state.playing = true; }
+/* ===================== 11b. 视口适配：大屏等比缩放 ===================== */
+function fitViewport() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  // 横屏一律等比缩放（1440×810 设计稿），竖屏交给 CSS 流式堆叠
+  const landscape = vw >= vh * 1.1;
+  const k = Math.max(0.2, Math.min(2.6, Math.min(vw / 1440, vh / 810)));
+  document.body.classList.toggle('fit', landscape);
+  if (landscape) $('#app').style.setProperty('--s', k.toFixed(4));
+  else $('#app').style.removeProperty('--s');
 }
+window.addEventListener('resize', fitViewport);
+fitViewport();
+
+/* ===================== 12. 启动 ===================== */
+buildFretboard();
+score = demoScore(); baseScore = score;
+totalBeats = score.bars.length * 4;
+state.bpm = score.bpm;
+$('#bpmLabel').textContent = '♩ = ' + state.bpm + ' BPM';
+$('#tsLabel').textContent = score.timeSig;
+drawWave(); buildTuner(); buildLevels();
+syncSlider(speedEl); syncSlider(volEl);
+/* 深链：?bar=5 定位小节；?theme=light 宣纸主题；?play=1 直接开播 */
+(function boot() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('theme') === 'light') document.body.classList.add('light');
+  const bar = Math.max(1, Math.min(score.bars.length, parseInt(q.get('bar'), 10) || 5));
+  seekBeat((bar - 1) * 4);
+  if (q.get('play') === '1') setPlaying(true);
+  if (q.get('pop')) popToggle(q.get('pop') === 'tuner' ? $('#popTuner') : $('#popSettings'), $('#btnSettings'));
+})();
+requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-
-buildTextures();
-requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>

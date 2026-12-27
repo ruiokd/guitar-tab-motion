@@ -21,8 +21,10 @@
 - 步骤 6 🟡 APK ✅ 已出：`dist/guitar-tab-motion.apk`（41KB，无权限，离线 WebView 壳，竖屏锁定）；构建脚本 `android/build_apk.sh`（aapt+javac+dx+apksigner，无 Gradle）
 - 步骤 7 ⬜ M4：1080×1920 60fps 成片导出
 
+- 步骤 4c ✅ v4 玻璃暗色界面（2026-12-27）：`web/index.html` 整体重写为 DOM + SVG（不再是画布），1440×810 设计稿 + 横屏等比缩放；玻璃拟物卡 / 和弦图随把位 / 发光音符徽章 / 指板看板（品丝·珍珠品记·把位虚框）/ 波形 + 32 小节刻度 + A-B 循环底纹 / WebAudio 拨弦与节拍器 / 弹层（档位·调音器·导入）/ 深链 `?bar=&theme=&play=`。规范与验收见 `docs/设计稿-v4-玻璃暗色界面.md`；截图 `docs/v4-墨夜.png`、`v4-宣纸.png`、`v4-1080p.png`；亮色皮肤 = 水墨留白 · 温润玉石（宣纸底 + 远山 <svg class="mountains">、青白玉玻璃卡、朱砂印章、青玉/暖珀/黛青/朱砂 指法色、紫檀指板、青玉播放键与波形；整页亮度 230，暗色 58 不动）；旧画布版存 `legacy/v3-canvas-1920.html`；APK 重打 66KB（未 commit，未 push）
+
 ## 三、当前规模
-`web/index.html` 约 560 行（渲染 + 音频 + 录制全在里面）；其余为配置/文档，无构建链、无 npm 依赖。
+`web/index.html` 约 1030 行（CSS 变量 + 布局 + 渲染 + 音频，全在一个文件里）；`web/js/{model,importers,ocr}.js` 仍是数据层依赖（缺失时有兜底常量，页面不会白屏）；无构建链、无 npm 依赖。
 
 ## 四、不能破坏的架构铁律
 1. 渲染层零依赖：单文件、纯 Canvas 2D，不引外部字体/图片/音频，断网也能开。
@@ -31,17 +33,22 @@
 4. 顶点参数只住一处：`SHAPES` / `BARS` / `SCORE` 常量块，函数里不写死数值。
 5. 任何新输入（GP 文件、扒谱结果）必须先在数据层转成 score.json，渲染层不认第二种格式。
 
-## 五、关键实现约定
-- 虚拟画布 `VW=1080, VH=1200`，`fitCanvas()` 用 dpr（上限 2）缩放。
-- 几何常量 `FRET`（x 60→680，15 品，琴枕在右）与 `TAB`（x0 60，小节宽 470）。
-- 拍点高亮：`isCur = (bi===curBar && b===curBeatInBar)`，暂停时也高亮当前拍。
-- 和弦面板手指图例按手指去重，取最低音弦代表。
-- 状态行从右往左排版（`items` 循环），避免右对齐文字互相压。
-- 窄屏：`#app{width:100vw;overflow:hidden}`、HUD `flex-wrap: wrap`（360 宽实测 canvas 360×400 不溢出）。
+## 五、关键实现约定（v4，DOM + SVG）
+- 设计稿 1440×810；`fitViewport()` 横屏算 `--s = min(vw/1440, vh/810)` 并整体 `translate(-50%,-50%) scale()`；竖屏（`max-aspect-ratio:11/10`）退回流式堆叠（`body.fit` 摘掉）。
+- 两处几何常量：`TAB{vbW,vbH,L,R,y0,dy}`（六线谱）、`FB{y0,xRight,gap,r}`（指板）；改版只动它们。
+- 五指配色只在 `:root` 的 `--f1…--f4/--f0`，音符徽章 / 和弦图 / 图例 / 指板共用。
+- 时间唯一来源 `state.beat`：`paint()` 由它推 小节号 / 播放线 / 波形剪裁 / 当前拍高亮 / 指板把位；`frame()` 只推进它并触发拨弦与节拍器。
+- 小节分页：每页 4 小节（`page = floor(barIdx/4)`），循环区间 = 当前页 16 拍；`?bar=N` 深链定位。
+- 和弦图把位 = `SHAPES[chord]` 的真实品位（`base = minF<=1 ? 0 : minF`），不画低把位开放指型。
+- 单页最多 4 张卡 = 4×4 拍，拍 x 由 `beatX(k)` 线性推。
+- `web/js/*` 缺失时页面用内嵌兜底常量照常跑（`M = window.Model || null`）。
 
-## 六、下一步（P1 横屏）
-把 `web/index.html` 的 1080×1200 竖屏改成横屏 16:9（1920×1080 虚拟画布）：顶栏（标题 / 小节 / L1–L4 档位 chips / 导入按钮）+ 指板（占上半）+ 六线谱（占下半，自动滚动居中当前小节）+ 底部控制条（播放 / 前后 / 进度 / 变速 / 循环 / BPM）。
-验收：手机横屏（WebView 量 rect 无溢出）+ chrome headless 截图核版式；旧竖屏版留在 `legacy/portrait.html`。
+## 六、下一步（v4 之后）
+1. 谱面符号补齐：三连音 / 附点 / 延音线（当前每拍一个节点）。
+2. A-B 循环区间可拖选（现固定当前页）。
+3. DOM 版成片导出（v3 的 canvas 录制路径失效，需要新方案：CSS 动画 + MediaRecorder of captured stream 不行，考虑回到 canvas 只做录制层）。
+4. L1–L4 各档截图回归 + 导入器（MusicXML/OCR/扒谱）在新排版下的回归。
+5. 提交并推送（本地改动未 commit）。
 
 ## 七、已知待办与坑
 - 沙箱内无 GitHub 凭证（无 gh、无 ~/.ssh、无 token 文件），push 必须靠用户给通道。
@@ -49,7 +56,9 @@
 - 应用内浏览器不能跑 `.app.html`（WebView 版本低于 152），也不支持截图落盘 → 视觉验证用 `/workspace/.pw/chrome-linux/chrome --headless=new --disable-dev-shm-usage --user-data-dir=/tmp/chrN --screenshot`。
 - Chrome headless 桌面最小窗口约 500px，窄屏要看真实宽度得在 WebView 里量 `getBoundingClientRect()`。
 - 本地 `file://` 打开时 service worker 注册被跳过（`location.protocol.startsWith('http')` 守卫）。
-- 未验证：音频合成音色未在真机扬声器试听；WebM 导出未在手机上实测落盘；APK 未在真机装过（沙箱无 adb，只验了签名与 aapt badging）。
+- 未验证：音频合成音色未在真机扬声器试听（v4 的 pluck/tick 只验了 headless 不报错）；成片导出在 v4 里还没有实现；APK 未在真机装过（沙箱无 adb，只验了签名与 aapt badging）。
+- v4 是 DOM+SVG，不用再按 v3 的「纯 Canvas 2D」铁律执行；但零外链、单一契约、单一时间源三条不变。
+- 截图注意：`--window-size=1344,847` 才拿到 1344×756 的视口（headless 会吃掉约 91px 的窗口边框）。
 - GitHub WebView 登录已退出（2026-12-27），再进 github.com 需要账号密码 + 2FA。
 - 本地还有 1 个 commit（STATE 更新）待推。
 - 已推送到 `cc84aea`（P1 横屏 + APK），Pages 部署 success，站点 title 已变 `指弹谱 · guitar-tab-motion`；临时 PAT 已删（401），WebView 已退出登录（`/settings/tokens` → 跳 `/login`，需密码 + 2FA）。

@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="theme-color" content="#16120F" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" />
+<title>不说 · 指弹谱</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #16120F; overflow: hidden;
+    font-family: "Songti SC", "Noto Serif CJK SC", Georgia, serif; }
+  #app { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  #stage { width: 100%; max-height: 100%; aspect-ratio: 16 / 9; display: block; touch-action: manipulation; }
+  .hide { display: none !important; }
+  input[type=file] { display: none; }
+
+  #menu { position: fixed; inset: 0; background: rgba(10, 8, 6, .55);
+    display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .sheet { background: #F3EDE2; color: #1E1A17; border-radius: 4px; padding: 20px;
+    width: min(420px, 86vw); box-shadow: 0 22px 60px rgba(0,0,0,.5);
+    border: 1px solid rgba(30,26,23,.18);
+    font-family: "Songti SC", "Noto Serif CJK SC", Georgia, serif; }
+  .sheet h3 { margin: 0 0 4px; font-size: 20px; font-weight: 500; letter-spacing: 2px; }
+  .sheet .hint { font-size: 13px; color: #7c7367; margin-bottom: 12px; }
+  .sheet button { display: block; width: 100%; margin: 9px 0; padding: 12px 10px; font-size: 16px;
+    border-radius: 2px; border: 0; border-bottom: 1px solid rgba(30,26,23,.15);
+    background: transparent; color: #1E1A17; text-align: left; letter-spacing: 1px; font-family: inherit; }
+  .sheet button span { color: #8b8175; font-size: 13px; margin-left: 10px; letter-spacing: 0; }
+  .sheet input[type=text] { width: 100%; padding: 11px 12px; font-size: 15px; border-radius: 2px;
+    border: 1px solid rgba(30,26,23,.25); margin: 4px 0 10px; background: #fbf7ef; }
+  .sheet .row { display: flex; gap: 8px; margin-top: 6px; }
+  .sheet .row button { width: auto; flex: 1; text-align: center; border: 1px solid rgba(30,26,23,.25); border-radius: 999px; }
+  .sheet .primary { background: #B33A2E; border-color: #B33A2E; color: #F7F1E6; }
+  #busy { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,8,6,.5); color: #F3EDE2; font-size: 17px; z-index: 9; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div id="app"><canvas id="stage"></canvas></div>
+
+<input id="fileImg" type="file" accept="image/*" />
+<input id="fileScore" type="file" accept=".json,.musicxml,.xml,.mid,.midi,.txt,.tab" />
+<input id="fileAudio" type="file" accept="audio/*" />
+
+<div id="menu" class="hide">
+  <div class="sheet">
+    <h3>导入</h3>
+    <div class="hint">谱源 · 图片 / 文件 / 音频</div>
+    <div id="menuList">
+      <button data-act="img">图片谱<span>六线谱照片 / 截图（本地识别）</span></button>
+      <button data-act="score">谱面文件<span>.json .musicxml .mid .txt</span></button>
+      <button data-act="audio">音频<span>发给扒谱服务</span></button>
+      <button data-act="server">扒谱服务地址<span>http://192.168.1.5:8000</span></button>
+    </div>
+    <div id="menuServer" class="hide">
+      <input id="serverInput" type="text" placeholder="http://192.168.1.5:8000" />
+      <div class="row">
+        <button id="serverSave" class="primary">存</button>
+        <button id="serverClear">清</button>
+        <button data-act="back">返</button>
+      </div>
+    </div>
+    <div class="row"><button data-act="close">合上</button></div>
+  </div>
+</div>
+<div id="busy" class="hide">处理中…</div>
+
+<script src="js/model.js"></script>
+<script src="js/importers.js"></script>
+<script src="js/ocr.js"></script>
+<script>
+/* =========================================================================
+   P3 艺术版渲染器 · 1920×1080 横屏
+   墨纸 / 雕版 / 金缮 / 留白
+   ========================================================================= */
+const VW = 1920, VH = 1080;
+const cv = document.getElementById('stage');
+const ctx = cv.getContext('2d');
+function fitCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = VW * dpr; cv.height = VH * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+fitCanvas(); window.addEventListener('resize', fitCanvas);
+
+/* ---------------- 主题：墨纸（默认）/ 宣纸 ---------------- */
+const THEMES = {
+  ink: {
+    bgA: '#1C1714', bgB: '#100D0B',
+    ink: '#F3EDE2', dim: 'rgba(243,237,226,0.60)', faint: 'rgba(243,237,226,0.30)',
+    line: 'rgba(243,237,226,0.36)', gold: '#C8A96A', goldDim: 'rgba(200,169,106,0.55)',
+    seal: '#B33A2E', jade: '#8FA6A3', shadow: 'rgba(0,0,0,0.55)',
+    woodA: '#1A1410', woodB: '#0E0A08', light: 'rgba(255,236,196,0.10)',
+  },
+  paper: {
+    bgA: '#F3EDE2', bgB: '#E4DBC8',
+    ink: '#1E1A17', dim: 'rgba(30,26,23,0.62)', faint: 'rgba(30,26,23,0.34)',
+    line: 'rgba(30,26,23,0.38)', gold: '#A8863F', goldDim: 'rgba(168,134,63,0.6)',
+    seal: '#B33A2E', jade: '#6F8582', shadow: 'rgba(60,45,25,0.22)',
+    woodA: '#2A211B', woodB: '#171210', light: 'rgba(255,244,220,0.14)',
+  }
+};
+let themeName = new URLSearchParams(location.search).get('theme') === 'paper' ? 'paper' : 'ink';
+document.body.style.background = ({ ink: '#100D0B', paper: '#E4DBC8' })[themeName];
+const T = () => THEMES[themeName];
+
+/* 字体 */
+const F_SERIF = '"Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong",Georgia,"Times New Roman",serif';
+const F_NUM = 'Georgia,"Times New Roman","Noto Serif",serif';
+const F_HAND = '"Kaiti SC","STKaiti","KaiTi",Georgia,"Times New Roman",serif';
+
+/* ---------------- 纹理：纸 / 木 ---------------- */
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+let paperPattern = null, woodPattern = null;
+function buildTextures() {
+  // 纸：噪点 + 纤维
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  const r = rng(7);
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 250 : 0},${r() > 0.5 ? 240 : 0},${(r() * 0.05).toFixed(3)})`;
+    g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1);
+  }
+  for (let i = 0; i < 60; i++) {
+    g.strokeStyle = `rgba(255,250,235,${(r() * 0.05).toFixed(3)})`;
+    g.lineWidth = 0.6;
+    g.beginPath();
+    const x = r() * 256, y = r() * 256;
+    g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 90, y + (r() - 0.5) * 20); g.stroke();
+  }
+  paperPattern = ctx.createPattern(c, 'repeat');
+
+  // 木：竖向木纹
+  const w = document.createElement('canvas'); w.width = 256; w.height = 256;
+  const wg = w.getContext('2d');
+  for (let i = 0; i < 90; i++) {
+    const x = r() * 256, a = 0.03 + r() * 0.06;
+    wg.strokeStyle = r() > 0.5 ? `rgba(255,220,170,${a})` : `rgba(0,0,0,${a})`;
+    wg.lineWidth = 0.6 + r() * 2.2;
+    wg.beginPath(); wg.moveTo(x, 0);
+    wg.bezierCurveTo(x + r() * 10 - 5, 90, x + r() * 12 - 6, 170, x + r() * 6 - 3, 256);
+    wg.stroke();
+  }
+  woodPattern = ctx.createPattern(w, 'repeat');
+}
+
+/* ---------------- 数据 ---------------- */
+const M = window.Model;
+let S = M.demoScore();
+let level = 4;
+let prevChord = '', prevNotes = [];
+
+/* 手写批注（每小节几条，静态） */
+const MARKS = [
+  { bar: 0, beat: 0.15, text: 'let ring', kind: 'hand' },
+  { bar: 0, beat: 2.4, text: 'rubato', kind: 'hand' },
+  { bar: 0, beat: 1.95, text: 'v', kind: 'breath' },
+  { bar: 1, beat: 0.1, text: 'B 把位', kind: 'pencil' },
+  { bar: 1, beat: 2.5, text: 'poco cresc.', kind: 'hand' },
+  { bar: 2, beat: 0.2, text: 'let ring', kind: 'hand' },
+  { bar: 3, beat: 1.9, text: 'v', kind: 'breath' },
+];
+
+const beatsPerBar = 4;
+const totalBeats = () => S.bars.length * beatsPerBar;
+function notesFor(barIdx, beatIdx) {
+  const bar = S.bars[barIdx];
+  if (!bar) return [];
+  const b = bar.beats[beatIdx];
+  return b ? M.arrangeNotes(b.notes, beatIdx, level) : [];
+}
+function chordAt(barIdx, beatIdx) {
+  const bar = S.bars[barIdx];
+  const b = bar && bar.beats[beatIdx];
+  return (b && b.chord) || '';
+}
+
+/* ---------------- 音频 ---------------- */
+let ac = null, recDest = null, master = null;
+function ensureAudio() {
+  if (ac) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  ac = new AC();
+  master = ac.createGain(); master.gain.value = 0.7;
+  master.connect(ac.destination);
+  recDest = ac.createMediaStreamDestination(); master.connect(recDest);
+}
+function pluck(midi) {
+  if (!ac) return;
+  const f = 440 * Math.pow(2, ((midi || 60) - 69) / 12);
+  const t = ac.currentTime;
+  const o1 = ac.createOscillator(); o1.type = 'triangle'; o1.frequency.value = f;
+  const o2 = ac.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = f * 2;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(2800, t); lp.frequency.exponentialRampToValueAtTime(650, t + 0.7);
+  const g2 = ac.createGain(); g2.gain.value = 0.28;
+  o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(master);
+  o1.start(t); o2.start(t); o1.stop(t + 1.2); o2.stop(t + 1.2);
+}
+
+/* ---------------- 状态 ---------------- */
+const state = { beat: 0, playing: false, speed: 1, loopBar: false, lastT: 0, toast: '', toastUntil: 0 };
+const hits = [];
+const hit = (x, y, w, h, action) => hits.push({ x, y, w, h, action });
+
+/* ---------------- 几何 ---------------- */
+const TAB = { x0: 70, barW: 318, gap: 40, y0: 520, gapY: 52 };
+const tabY = i => TAB.y0 + i * TAB.gapY;
+const SIDE = { x: 1520, y: 150, w: 360, h: 750 };
+const BOARD = { x: 1556, y: 230, w: 288, gap: 57.6, top: 230, fretGap: 50, frets: 13 };
+
+/* ---------------- 基础绘制 ---------------- */
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function text(str, x, y, font, color, align = 'left', baseline = 'alphabetic') {
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = baseline;
+  ctx.fillText(str, x, y);
+}
+
+/* ---------------- 背景 ---------------- */
+function drawBackground() {
+  const t = T();
+  const g = ctx.createLinearGradient(0, 0, 0, VH);
+  g.addColorStop(0, t.bgA); g.addColorStop(1, t.bgB);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+
+  if (paperPattern) {
+    ctx.save(); ctx.globalAlpha = themeName === 'ink' ? 0.9 : 0.7;
+    ctx.fillStyle = paperPattern; ctx.fillRect(0, 0, VW, VH); ctx.restore();
+  }
+  // 窗光：左上角一片冷光（维米尔）
+  const l = ctx.createRadialGradient(300, -80, 40, 300, -80, 900);
+  l.addColorStop(0, themeName === 'ink' ? 'rgba(190,215,225,0.08)' : 'rgba(255,255,255,0.35)');
+  l.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = l; ctx.fillRect(0, 0, VW, VH);
+  // 暗角
+  const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.35, VW / 2, VH / 2, VH * 0.95);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, themeName === 'ink' ? 'rgba(0,0,0,0.45)' : 'rgba(90,70,40,0.18)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
+}
+
+/* ---------------- 抬头 ---------------- */
+function drawHeader(barNo, barIdx) {
+  const t = T();
+
+  // 曲名（宋体题跋）
+  text(S.title || '未命名', 70, 100, `500 58px ${F_SERIF}`, t.ink);
+  const w = ctx.measureText(S.title || '未命名').width;
+  text(S.sub || '吉他指弹', 70 + w + 22, 96, `400 22px ${F_SERIF}`, t.dim);
+
+  // 朱砂小印「指弹」
+  const sx = 70 + w + 22 + 100, sy = 60;
+  ctx.save();
+  ctx.shadowColor = 'rgba(179,58,46,0.35)'; ctx.shadowBlur = 10;
+  rr(sx, sy, 44, 44, 5); ctx.fillStyle = t.seal; ctx.fill();
+  ctx.restore();
+  text('指', sx + 12, sy + 20, `500 17px ${F_SERIF}`, '#F7F1E6');
+  text('弹', sx + 12, sy + 40, `500 17px ${F_SERIF}`, '#F7F1E6');
+
+  // 谱头信息
+  text(`小节 ${String(barNo).padStart(2, '0')}／${S.bars.length}`, 560, 90, `400 20px ${F_SERIF}`, t.dim);
+  text('4/4', 760, 90, `400 20px ${F_NUM}`, t.dim);
+  text('♩ = ' + Math.round(S.bpm * state.speed), 820, 90, `400 20px ${F_NUM}`, t.dim);
+
+  // 声部开关（L1–L4）
+  const lx = 1120, step = 96;
+  M.LEVELS.forEach((L, i) => {
+    const x = lx + i * step;
+    const active = L.id === level;
+    ctx.strokeStyle = active ? t.gold : t.line; ctx.lineWidth = active ? 2.4 : 1.2;
+    ctx.beginPath(); ctx.moveTo(x, 66); ctx.lineTo(x, 78); ctx.stroke();  // 刻痕
+    text('L' + L.id, x + 10, 101, `400 16px ${F_NUM}`, active ? t.gold : t.faint);
+    if (active) {
+      ctx.strokeStyle = t.gold; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x, 108); ctx.lineTo(x + 54, 108); ctx.stroke();
+    }
+    hit(x - 10, 60, 72, 52, 'level:' + L.id);
+  });
+
+  // 藏印式菜单
+  const mx = 1832, my = 84;
+  ctx.save();
+  ctx.shadowColor = themeName === 'ink' ? 'rgba(200,169,106,0.35)' : 'rgba(120,90,40,0.3)'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(mx, my, 26, 0, Math.PI * 2);
+  ctx.fillStyle = themeName === 'ink' ? 'rgba(200,169,106,0.12)' : 'rgba(168,134,63,0.12)'; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(mx, my, 26, 0, Math.PI * 2);
+  ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1.4; ctx.stroke();
+  text('印', mx, my + 8, `400 22px ${F_SERIF}`, t.gold, 'center');
+  hit(mx - 30, my - 30, 60, 60, 'import');
+}
+
+/* ---------------- 纸面长卷与浪脊 ---------------- */
+function drawWaves(top, bottom) {
+  const t = T();
+  ctx.save();
+  for (let k = 0; k < 4; k++) {
+    ctx.beginPath();
+    const base = top + 40 + k * (bottom - top - 60) / 4;
+    ctx.moveTo(40, base);
+    for (let x = 40; x <= 1490; x += 12) {
+      const y = base + Math.sin(x * 0.006 + k * 1.3) * 7 + Math.sin(x * 0.013 + k) * 3.2;
+      ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = t.jade; ctx.globalAlpha = 0.05 + k * 0.012; ctx.lineWidth = 1.1; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---------------- 雕版弦线 / 小节线 ---------------- */
+function engravedLine(x1, y, x2, w, alpha) {
+  const t = T();
+  ctx.strokeStyle = t.line; ctx.globalAlpha = alpha;
+  ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+  ctx.globalAlpha = alpha * 0.4; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x1, y + 1.6); ctx.lineTo(x2, y + 1.6); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+function barLine(x, yTop, yBot, strong) {
+  const t = T();
+  ctx.strokeStyle = t.ink; ctx.globalAlpha = strong ? 0.75 : 0.5; ctx.lineWidth = strong ? 2 : 1.2;
+  ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+  ctx.globalAlpha = 0.25; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x + 2, yTop); ctx.lineTo(x + 2, yBot); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/* ---------------- 迷你和弦图 ---------------- */
+function miniChord(ch, x, y) {
+  const t = T();
+  const shape = ch && M.SHAPES[ch];
+  if (!shape) return;
+  const fingers = M.FINGERS[ch];
+  const gy = y, gx = x, dw = 15, dh = 15;
+  const minFret = Math.min(...shape.filter(f => f > 0));
+  const start = minFret <= 1 ? 1 : minFret;
+  ctx.strokeStyle = t.line; ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(gx + i * dw, gy); ctx.lineTo(gx + i * dw, gy + 4 * dh); ctx.stroke(); }
+  for (let j = 0; j <= 4; j++) { ctx.beginPath(); ctx.moveTo(gx, gy + j * dh); ctx.lineTo(gx + 5 * dw, gy + j * dh); ctx.stroke(); }
+  for (let s = 0; s < 6; s++) {
+    const f = shape[s], px = gx + (5 - s) * dw;
+    if (f < 0) text('×', px, gy - 4, `400 11px ${F_NUM}`, t.faint, 'center');
+    else if (f === 0) { ctx.beginPath(); ctx.arc(px, gy - 7, 2.6, 0, Math.PI * 2); ctx.strokeStyle = t.faint; ctx.lineWidth = 1; ctx.stroke(); }
+    else {
+      const py = gy + (f - start) * dh + dh / 2;
+      ctx.beginPath(); ctx.arc(px, py, 4.6, 0, Math.PI * 2); ctx.fillStyle = t.gold; ctx.fill();
+      if (fingers[s]) text(String(fingers[s]), px, py + 2.2, `700 6.5px ${F_NUM}`, '#15100C', 'center');
+    }
+  }
+  text(String(start), gx - 6, gy + 15, `400 12px ${F_NUM}`, t.faint, 'right');
+}
+
+/* ---------------- 六线谱 ---------------- */
+function drawTab(curBar, curBeat, gb) {
+  const t = T();
+  const first = curBar - (curBar % 4);
+  const bars = [0, 1, 2, 3].map(k => first + k).filter(b => b < S.bars.length);
+  const yTop = tabY(0) - 16, yBot = tabY(5) + 16;
+
+  // 当前小节的柔光
+  const curX = TAB.x0 + (curBar - first) * (TAB.barW + TAB.gap);
+  const glow = ctx.createRadialGradient(curX + TAB.barW / 2, (yTop + yBot) / 2, 40, curX + TAB.barW / 2, (yTop + yBot) / 2, 380);
+  glow.addColorStop(0, themeName === 'ink' ? 'rgba(200,169,106,0.10)' : 'rgba(163,129,60,0.12)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow; ctx.fillRect(curX - 200, yTop - 120, TAB.barW + 400, yBot - yTop + 240);
+
+  bars.forEach((bi, k) => {
+    const bx = TAB.x0 + k * (TAB.barW + TAB.gap);
+    const bar = S.bars[bi];
+    const dimmed = bar !== undefined && bi !== curBar;
+
+    // 小节号（题注）
+    text(String(bar.no).padStart(2, '0'), bx, 302, `italic 400 22px ${F_SERIF}`, t.faint);
+    // 小节线
+    barLine(bx, yTop - 18, yBot + 18, true);
+    barLine(bx + TAB.barW, yTop - 18, yBot + 18, bi === S.bars.length - 1);
+
+    ctx.save();
+    if (dimmed) ctx.globalAlpha = 0.66;
+
+    // 弦线
+    for (let i = 0; i < 6; i++) engravedLine(bx + 1, tabY(i), bx + TAB.barW - 1, 1.0 - i * 0.1, 0.5);
+
+    // 和弦题名 + 迷你图 + 小音符
+    for (let b = 0; b < beatsPerBar; b++) {
+      const cx = bx + TAB.barW * (b + 0.5) / beatsPerBar;
+      const ch = chordAt(bi, b);
+      const prev = b > 0 ? chordAt(bi, b - 1) : (bi > 0 ? chordAt(bi - 1, 3) : '');
+      if (ch && ch !== prev) {
+        text(ch, cx - 20, 350, `500 24px ${F_SERIF}`, t.ink);
+        const w = ctx.measureText(ch).width;
+        ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(cx - 20, 360); ctx.lineTo(cx - 20 + w, 360); ctx.stroke();
+        miniChord(ch, cx - 14, 368);
+      }
+    }
+
+    // 拍网格与音符
+    for (let b = 0; b < beatsPerBar; b++) {
+      const cx = bx + TAB.barW * (b + 0.5) / beatsPerBar;
+      const isCur = bi === curBar && b === curBeat;
+      const notes = notesFor(bi, b);
+      // 弱化的拍点小字
+      text(String(b + 1), cx, yBot + 76, `400 14px ${F_NUM}`, isCur ? t.gold : t.faint, 'center');
+
+      // 拍网格（极淡）
+      ctx.strokeStyle = t.line; ctx.globalAlpha = (dimmed ? 0.05 : 0.08); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, tabY(0)); ctx.lineTo(cx, tabY(5)); ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      if (!notes.length) continue;
+
+      // 符干：一拍一根，贯穿该拍最高/最低音
+      const ys = notes.map(n => tabY(n.string - 1));
+      const topY = Math.min(...ys), botY = Math.max(...ys);
+      const stemX = cx + 20;
+      ctx.strokeStyle = t.ink; ctx.globalAlpha = dimmed ? 0.4 : 0.75; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(stemX, botY + 4); ctx.lineTo(stemX, topY - 66); ctx.stroke();
+      ctx.globalAlpha = 1;
+      // 符尾（八分）
+      const dur = notes[0].dur || 1;
+      if (dur < 1) {
+        ctx.beginPath();
+        ctx.moveTo(stemX, topY - 66);
+        ctx.quadraticCurveTo(stemX + 22, topY - 56, stemX + 12, topY - 34);
+        ctx.strokeStyle = t.ink; ctx.lineWidth = 2; ctx.stroke();
+      }
+      // 附点
+      if (dur === 1.5 || dur === 3) { ctx.beginPath(); ctx.arc(stemX + 12, topY - 52, 2.4, 0, Math.PI * 2); ctx.fillStyle = t.ink; ctx.fill(); }
+
+      notes.forEach(n => {
+        const y = tabY(n.string - 1);
+        // 数字底：擦掉琴弦（雕版感）
+        ctx.fillStyle = themeName === 'ink' ? '#14100D' : '#EDE5D5';
+        ctx.fillRect(cx - 17, y - 18, 34, 30);
+        // 品位数字
+        text(String(n.fret), cx, y + 9, `500 28px ${F_NUM}`, isCur ? t.gold : t.ink, 'center');
+        // 左手手指：圆圈徽记（①②③④），紧贴品位数字左上
+        if (n.finger) {
+          const fx = cx - 21, fy = y - 15;
+          ctx.beginPath(); ctx.arc(fx, fy, 10, 0, Math.PI * 2);
+          ctx.fillStyle = themeName === 'ink' ? 'rgba(143,166,163,0.16)' : 'rgba(111,133,130,0.14)';
+          ctx.fill();
+          ctx.strokeStyle = t.jade; ctx.lineWidth = 1.2; ctx.stroke();
+          text(String(n.finger), fx, fy + 4.4, `600 13px ${F_NUM}`, t.jade, 'center');
+        }
+        // 右手拨弦字母（下方）
+        if (n.rh) text(n.rh, cx - 22, y + 8, `italic 400 14px ${F_NUM}`, t.dim, 'right');
+        // 技巧记号
+        if (n.tech === 'h') text('H', cx + 18, y + 6, `italic 400 14px ${F_NUM}`, t.gold, 'left');
+        if (n.tech === 'p') text('P', cx + 18, y + 6, `italic 400 14px ${F_NUM}`, t.gold, 'left');
+        if (n.tech === 's') text('S', cx + 18, y + 6, `italic 400 14px ${F_NUM}`, t.gold, 'left');
+      });
+      // 低音声部：把低音数字加粗一点（内外声部层次）
+      const bass = notes.reduce((a, n) => (n.string > a.string ? n : a), notes[0]);
+      if (bass && bass !== notes[0]) {
+        text(String(bass.fret), cx, tabY(bass.string - 1) + 9, `600 28px ${F_NUM}`, isCur ? t.gold : t.ink, 'center');
+      }
+    }
+    ctx.restore();
+  });
+
+  // 左手手指图例（①=食指 ②=中指 ③=无名指 ④=小指）
+  const FINGER_NAMES = ['', '食指', '中指', '无名指', '小指'];
+  let flx = 70;
+  for (let f = 1; f <= 4; f++) {
+    ctx.beginPath(); ctx.arc(flx + 10, yBot + 112, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = t.jade; ctx.lineWidth = 1.2; ctx.stroke();
+    text(String(f), flx + 10, yBot + 116.4, `600 13px ${F_NUM}`, t.jade, 'center');
+    text(FINGER_NAMES[f], flx + 26, yBot + 117, `400 15px ${F_SERIF}`, t.faint);
+    flx += 96;
+  }
+
+  // 金缮游标
+  const cxb = TAB.x0 + (curBar - first) * (TAB.barW + TAB.gap) + TAB.barW * (curBeat + 0.5) / beatsPerBar;
+  ctx.save();
+  ctx.shadowColor = 'rgba(200,169,106,0.8)'; ctx.shadowBlur = 26;
+  ctx.strokeStyle = t.gold; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(cxb, yTop - 60); ctx.lineTo(cxb, yBot + 40); ctx.stroke();
+  ctx.restore();
+  // 墨滴
+  ctx.beginPath(); ctx.ellipse(cxb, yBot + 46, 4.5, 8, 0, 0, Math.PI * 2); ctx.fillStyle = t.gold; ctx.fill();
+
+  // 手写批注
+  MARKS.forEach(m => {
+    if (m.bar !== curBar - first + 0 && m.bar !== curBar - first) return;
+    const bxx = TAB.x0 + m.bar * (TAB.barW + TAB.gap) + TAB.barW * m.beat / beatsPerBar;
+    const y = m.kind === 'breath' ? 484 : 452;
+    if (m.kind === 'breath') {
+      ctx.strokeStyle = t.dim; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(bxx - 5, y + 8); ctx.lineTo(bxx, y - 2); ctx.lineTo(bxx + 5, y + 8); ctx.stroke();
+    } else {
+      text(m.text, bxx, y, `italic 400 ${m.kind === 'pencil' ? 20 : 22}px ${F_HAND}`,
+        m.kind === 'pencil' ? t.faint : t.dim);
+    }
+  });
+}
+
+/* ---------------- 指法注疏（侧板） ---------------- */
+function drawSide(curChord, notes, prevChordName) {
+  const t = T();
+  const { x, y, w, h } = SIDE;
+
+  text('指法注疏', x + 4, y + 26, `400 18px ${F_SERIF}`, t.faint);
+
+  // 面板（木）
+  ctx.save();
+  ctx.shadowColor = t.shadow; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+  rr(x, y + 40, w, h - 40, 4); ctx.fillStyle = t.woodA; ctx.fill();
+  ctx.restore();
+  if (woodPattern) {
+    ctx.save(); rr(x, y + 40, w, h - 40, 4); ctx.clip();
+    ctx.fillStyle = woodPattern; ctx.globalAlpha = 0.9;
+    ctx.fillRect(x, y + 40, w, h - 40); ctx.restore();
+  }
+  rr(x, y + 40, w, h - 40, 4);
+  ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1; ctx.stroke();
+
+  // 指板几何：6 弦竖排，13 品
+  const stringGap = 42, by0 = y + 80;
+  const fretGap = 50;
+  const stringsX = i => x + 68 + i * stringGap;
+  const fretY = f => by0 + f * fretGap;
+
+  for (let i = 0; i < 6; i++) {
+    ctx.strokeStyle = 'rgba(240,228,206,0.52)';
+    ctx.lineWidth = 0.9 + i * 0.35;
+    ctx.beginPath(); ctx.moveTo(stringsX(i), by0); ctx.lineTo(stringsX(i), by0 + 12 * fretGap); ctx.stroke();
+  }
+  for (let f = 0; f <= 12; f++) {
+    ctx.strokeStyle = 'rgba(200,169,106,0.55)'; ctx.lineWidth = f === 0 ? 4 : 1.4;
+    ctx.beginPath(); ctx.moveTo(stringsX(0) - 8, fretY(f)); ctx.lineTo(stringsX(5) + 8, fretY(f)); ctx.stroke();
+    if (f > 0) text(String(f), stringsX(0) - 16, fretY(f - 1) + fretGap / 2 + 5, `400 13px ${F_NUM}`, 'rgba(240,228,206,0.45)', 'right');
+  }
+
+  // 把位框（当前把位 ±）
+  ctx.save();
+  ctx.setLineDash([6, 5]); ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1.2;
+  rr(stringsX(0) - 16, fretY(5), stringsX(5) - stringsX(0) + 32, fretGap * 4, 4); ctx.stroke();
+  ctx.restore();
+
+  // 上一指型残影 + 金线滑移
+  const ghost = prevChordName && M.SHAPES[prevChordName];
+  if (ghost) {
+    ghost.forEach((f, si) => {
+      if (f <= 0) return;
+      const gx = stringsX(si), gy = fretY(f - 1) + fretGap / 2;
+      ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(240,228,206,0.42)'; ctx.lineWidth = 1.2; ctx.stroke();
+    });
+  }
+
+  // 当前按弦点
+  notes.forEach(n => {
+    const gx = stringsX(n.string - 1), gy = fretY(Math.min(11, Math.max(0, n.fret - 1))) + fretGap / 2;
+    ctx.save(); ctx.shadowColor = t.gold; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(gx, gy, 13, 0, Math.PI * 2);
+    ctx.fillStyle = t.gold; ctx.fill(); ctx.restore();
+    text(String(n.finger || n.fret), gx, gy + 5, `600 15px ${F_NUM}`, '#17110C', 'center');
+
+    // 滑移金线：从残影位置连过来
+    if (ghost) {
+      const f0 = ghost[n.string - 1];
+      if (f0 > 0 && f0 !== n.fret) {
+        const gy0 = fretY(f0 - 1) + fretGap / 2;
+        ctx.strokeStyle = t.goldDim; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(gx, gy0); ctx.lineTo(gx, gy); ctx.stroke();
+      }
+    }
+  });
+
+  // 根音 / 低音 标记
+  if (notes.length) {
+    const bass = notes.reduce((a, n) => (n.string > a.string ? n : a));
+    ctx.beginPath(); ctx.arc(stringsX(bass.string - 1), fretY(Math.min(11, Math.max(0, bass.fret - 1))) + fretGap / 2, 18, 0, Math.PI * 2);
+    ctx.strokeStyle = t.jade; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+}
+
+/* ---------------- 底部走带 ---------------- */
+function drawTransport() {
+  const t = T();
+  const railY = 990, x0 = 150, x1 = 1850;
+
+  // 走带轨道（黄铜细线）
+  ctx.strokeStyle = t.line; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(x0, railY); ctx.lineTo(x1, railY); ctx.stroke();
+  // 已走部分
+  const prog = Math.min(1, state.beat / Math.max(1, totalBeats()));
+  ctx.strokeStyle = t.goldDim; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x0, railY); ctx.lineTo(x0 + (x1 - x0) * prog, railY); ctx.stroke();
+  // 唱针
+  ctx.save(); ctx.shadowColor = t.gold; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * prog, railY, 7, 0, Math.PI * 2);
+  ctx.fillStyle = t.gold; ctx.fill(); ctx.restore();
+  hit(x0, railY - 26, x1 - x0, 52, 'seek');
+
+  // 播放（三角）
+  const px = 98, py = railY;
+  ctx.beginPath();
+  if (state.playing) { ctx.moveTo(px - 8, py - 11); ctx.lineTo(px + 10, py - 4); ctx.lineTo(px - 8, py + 4); ctx.closePath(); }
+  else { ctx.moveTo(px - 8, py - 11); ctx.lineTo(px + 10, py); ctx.lineTo(px - 8, py + 11); ctx.closePath(); }
+  ctx.fillStyle = state.playing ? t.gold : t.ink; ctx.fill();
+  hit(px - 30, py - 30, 60, 60, 'play');
+
+  // 文案（乐谱页脚）
+  text('♩ = ' + Math.round(S.bpm * state.speed) + ' BPM', 70, 1040, `400 17px ${F_NUM}`, t.faint);
+  text('4/4', 240, 1040, `400 17px ${F_NUM}`, t.faint);
+  text(S.tuning ? '标准调弦' : '', 320, 1040, `400 17px ${F_SERIF}`, t.faint);
+  text(state.loopBar ? '循环 · 小节' : '循环', 470, 1040, `400 17px ${F_SERIF}`, state.loopBar ? t.gold : t.faint);
+  hit(455, 1016, 70, 40, 'loop');
+  text(state.speed.toFixed(2) + '×', 600, 1040, `400 17px ${F_NUM}`, t.faint);
+  hit(585, 1016, 70, 40, 'speed');
+  text('导出', 700, 1040, `400 17px ${F_SERIF}`, t.faint);
+  hit(685, 1016, 64, 40, 'export');
+  text('主题', 790, 1040, `400 17px ${F_SERIF}`, t.faint);
+  hit(775, 1016, 64, 40, 'theme');
+}
+
+/* ---------------- 主绘制 ---------------- */
+function draw() {
+  const t = T();
+  hits.length = 0;
+  drawBackground();
+
+  const tb = Math.max(1, totalBeats());
+  const gb = Math.min(state.beat, tb - 0.001);
+  const barIdx = Math.min(S.bars.length - 1, Math.floor(gb / beatsPerBar));
+  const beatInBar = Math.floor(gb % beatsPerBar);
+  const chord = chordAt(barIdx, beatInBar);
+  const notes = notesFor(barIdx, beatInBar);
+
+  drawWaves(300, 900);
+  drawHeader(S.bars[barIdx].no || barIdx + 1, barIdx);
+  drawTab(barIdx, beatInBar, gb);
+  drawSide(chord, notes, prevChord);
+  drawTransport();
+
+  // 进度：换和弦时记下上一个和弦做残影
+  if (chord && chord !== prevChord) prevChord = chord;
+
+  if (state.toast && performance.now() < state.toastUntil) {
+    ctx.font = `400 22px ${F_SERIF}`;
+    const tw = ctx.measureText(state.toast).width + 56;
+    ctx.fillStyle = themeName === 'ink' ? 'rgba(243,237,226,0.94)' : 'rgba(30,26,23,0.9)';
+    rr(VW / 2 - tw / 2, VH - 128, tw, 54, 2); ctx.fill();
+    text(state.toast, VW / 2, VH - 92, `400 22px ${F_SERIF}`, themeName === 'ink' ? '#1E1A17' : '#F3EDE2', 'center');
+  }
+}
+
+/* ---------------- 循环 ---------------- */
+function loop(ts) {
+  if (!state.lastT) state.lastT = ts;
+  const dt = Math.min((ts - state.lastT) / 1000, 0.1);
+  state.lastT = ts;
+  if (state.playing) {
+    const prev = state.beat;
+    state.beat += dt * (S.bpm / 60) * state.speed;
+    if (Math.floor(state.beat) !== Math.floor(prev)) {
+      if (state.loopBar) {
+        const barStart = Math.floor(prev / beatsPerBar) * beatsPerBar;
+        if (Math.floor(state.beat) >= barStart + beatsPerBar) state.beat = barStart;
+      } else if (state.beat >= totalBeats()) state.beat = 0;
+      const idx = Math.floor(state.beat);
+      const bar = Math.min(Math.floor(idx / beatsPerBar), S.bars.length - 1);
+      notesFor(bar, idx % beatsPerBar).forEach((n, i) => setTimeout(() => pluck(n.midi || 60), i * 16));
+    }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- 交互 ---------------- */
+function toast(msg) { state.toast = msg; state.toastUntil = performance.now() + 2400; }
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
+
+function act(action, px) {
+  if (action === 'play') { ensureAudio(); if (ac.state === 'suspended') ac.resume(); state.playing = !state.playing; }
+  else if (action === 'loop') state.loopBar = !state.loopBar;
+  else if (action === 'speed') { const i = SPEEDS.indexOf(state.speed); state.speed = SPEEDS[(i + 1) % SPEEDS.length]; }
+  else if (action === 'theme') { themeName = themeName === 'ink' ? 'paper' : 'ink'; document.body.style.background = THEMES[themeName].bgB; }
+  else if (action === 'seek') { const p = Math.min(1, Math.max(0, (px - 150) / 1700)); state.beat = p * totalBeats(); }
+  else if (action.startsWith('level:')) { level = parseInt(action.slice(6), 10) || level; }
+  else if (action === 'import') openMenu();
+  else if (action === 'export') toggleRecord();
+}
+
+cv.addEventListener('click', ev => {
+  const r = cv.getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width * VW;
+  const y = (ev.clientY - r.top) / r.height * VH;
+  for (const h of hits) if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { act(h.action, x); return; }
+  // 点谱面跳拍
+  if (y > 420 && y < 860) {
+    const cur = Math.floor(state.beat / beatsPerBar);
+    const first = cur - (cur % 4);
+    for (let k = 0; k < 4; k++) {
+      const bx = TAB.x0 + k * (TAB.barW + TAB.gap);
+      if (x >= bx && x <= bx + TAB.barW && first + k < S.bars.length) {
+        const b = Math.min(3, Math.floor((x - bx) / (TAB.barW / beatsPerBar)));
+        state.beat = (first + k) * beatsPerBar + b;
+      }
+    }
+  }
+});
+
+/* ---------------- 菜单 / 导入 ---------------- */
+const menu = document.getElementById('menu');
+const menuList = document.getElementById('menuList');
+const menuServer = document.getElementById('menuServer');
+const serverInput = document.getElementById('serverInput');
+function openMenu() { menu.classList.remove('hide'); menuList.classList.remove('hide'); menuServer.classList.add('hide'); }
+function closeMenu() { menu.classList.add('hide'); }
+menu.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]');
+  if (ev.target === menu) return closeMenu();
+  if (!el) return;
+  const a = el.getAttribute('data-act');
+  if (a === 'close') closeMenu();
+  else if (a === 'back') { menuServer.classList.add('hide'); menuList.classList.remove('hide'); }
+  else if (a === 'img') document.getElementById('fileImg').click();
+  else if (a === 'score') document.getElementById('fileScore').click();
+  else if (a === 'audio') document.getElementById('fileAudio').click();
+  else if (a === 'server') { menuList.classList.add('hide'); menuServer.classList.remove('hide'); serverInput.value = localStorage.getItem('gtm_server') || ''; }
+});
+document.getElementById('serverSave').addEventListener('click', () => {
+  localStorage.setItem('gtm_server', serverInput.value.trim().replace(/\/$/, '')); closeMenu(); toast('已存');
+});
+document.getElementById('serverClear').addEventListener('click', () => { localStorage.removeItem('gtm_server'); serverInput.value = ''; toast('已清'); });
+
+const busy = document.getElementById('busy');
+const setBusy = txt => { if (!txt) busy.classList.add('hide'); else { busy.textContent = txt; busy.classList.remove('hide'); } };
+function applyScore(sc, msg) {
+  S = sc; state.beat = 0; state.playing = false; prevChord = '';
+  toast(msg || ('已载入：' + (sc.title || '未命名')));
+}
+
+document.getElementById('fileScore').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  setBusy('解析 ' + f.name + ' …');
+  try {
+    const sc = await Importers.importFile(f);
+    applyScore(sc, '已载入 ' + f.name + '（' + sc.bars.length + ' 小节）');
+  } catch (e) { toast('导入失败：' + (e && e.message ? e.message : e)); }
+  setBusy(''); closeMenu();
+});
+
+document.getElementById('fileImg').addEventListener('change', ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  setBusy('识别图片…');
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const sc = OCR.ocrTabImage(img);
+      applyScore(sc, '识别完成：' + sc._ocr.blobs + ' 个音');
+    } catch (e) { toast('识别失败：' + (e && e.message ? e.message : e)); }
+    setBusy(''); URL.revokeObjectURL(img.src); closeMenu();
+  };
+  img.onerror = () => { setBusy(''); toast('图片打不开'); };
+  img.src = URL.createObjectURL(f);
+});
+
+document.getElementById('fileAudio').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  const srv = (localStorage.getItem('gtm_server') || '').replace(/\/$/, '');
+  if (!srv) { setBusy(''); toast('先填扒谱服务地址'); closeMenu(); return; }
+  setBusy('上传 ' + f.name + ' …');
+  try {
+    const fd = new FormData(); fd.append('file', f);
+    const res = await fetch(srv + '/transcribe', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    applyScore(await res.json(), '扒谱完成');
+  } catch (e) { toast('扒谱失败：' + (e && e.message ? e.message : e)); }
+  setBusy(''); closeMenu();
+});
+
+/* 录制 */
+let recorder = null;
+function toggleRecord() {
+  if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+  ensureAudio();
+  const stream = cv.captureStream(60);
+  if (recDest) recDest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
+  recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+  const chunks = [];
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'guitar-tab-motion.webm'; a.click(); recorder = null; toast('已导出');
+  };
+  recorder.start(); toast('录制中… 再点一次导出结束');
+  if (!state.playing) { state.beat = 0; state.playing = true; }
+}
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+buildTextures();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
