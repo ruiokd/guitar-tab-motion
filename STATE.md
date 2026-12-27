@@ -5,12 +5,12 @@
 ## 一、项目一句话
 把一份吉他指弹谱渲染成"会动的谱"：横向指板手型 + 和弦图 + 六线谱逐拍高亮 + 变速播放 + 竖屏视频导出。手机浏览器/PWA 优先。
 不做：完整曲库、乐谱编辑器、账号体系。
-工程根目录：`/workspace/guitar-tab-motion`（GitHub：`ruiokd/guitar-tab-motion`，Public，2026-12-27 建，尚为空仓库）
+工程根目录：`/workspace/guitar-tab-motion`（GitHub：`ruiokd/guitar-tab-motion`，Public；Pages：https://ruiokd.github.io/guitar-tab-motion/ ）
 
 ## 二、进度
 - 步骤 1 ✅ 渲染器 M1：单文件 `web/index.html`，1080×1200 虚拟画布，指板手型/和弦图/六线谱高亮/变速/循环/点拍跳转/WebM 导出
 - 步骤 2 ✅ 仓库骨架：README / LICENSE / .gitignore / manifest / sw.js / icon.svg / Pages 工作流 / score.schema.json，2 个 commit
-- 步骤 3 🟡 上仓库：空仓库已建，等用户过 GitHub sudo 验证 → 生成临时 PAT → push → 删 token → 开 Pages
+- 步骤 3 ✅ 已上线：3 个 commit 推到 `ruiokd/guitar-tab-motion`，Pages（Actions 方式）构建成功，https://ruiokd.github.io/guitar-tab-motion/ 返回 200；临时 classic PAT 已删除（验证 401）
 - 步骤 4 ⬜ M2：接 alphaTab，读 `.gp3/.gp4/.gp5/.gpx/.musicxml/.mxl/.atex`
 - 步骤 5 ⬜ M3：扒谱后端（Demucs htdemucs_6s → Basic Pitch → Viterbi 指法 → score.json）
 - 步骤 6 ⬜ M4：1080×1920 60fps 成片导出 + Capacitor 壳出 APK
