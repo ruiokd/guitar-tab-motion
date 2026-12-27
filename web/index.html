@@ -145,7 +145,7 @@ body.light .capsule{background:rgba(60,45,25,.14)}
 .icon-btn.on{color:var(--gold);border-color:rgba(255,184,77,.4);background:rgba(255,184,77,.12);box-shadow:0 0 18px -6px rgba(255,184,77,.7)}
 
 /* ---------------- 主区 ---------------- */
-.stage{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:16px;min-height:0}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:16px;min-height:0}
 .tab-pane{display:flex;flex-direction:column;gap:14px;min-height:0;justify-content:center}
 .bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-content:center}
 
@@ -308,6 +308,12 @@ body.light .fb-box rect{fill-opacity:.05;stroke-opacity:.8;stroke-width:1.4}
   color:var(--txt);font:12px var(--mono);outline:none}
 .srv-row input:focus{border-color:rgba(255,184,77,.45)}
 .srv-hint{margin-top:6px;font-size:10.5px;line-height:1.5;color:var(--txt-faint)}
+.adv{margin-top:10px}
+.adv>summary{cursor:pointer;font-size:11px;letter-spacing:.1em;color:var(--txt-faint);list-style:none}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary::before{content:"▸ ";color:var(--txt-faint)}
+.adv[open]>summary::before{content:"▾ "}
+.adv[open]>summary{margin-bottom:6px}
 .srv-hint code{font-family:var(--mono);color:var(--txt-dim)}
 .tune-row{display:flex;gap:6px;margin-top:8px}
 .tune-row button{flex:1;padding:8px 0;border-radius:9px;border:1px solid var(--line);background:var(--glass-2);color:var(--txt);
@@ -629,19 +635,20 @@ body.light .subtitle i{background:linear-gradient(90deg,transparent,rgba(62,130,
   <h4 style="margin-top:12px">导入谱面</h4>
   <button class="act" data-imp="img">图片谱<small>六线谱照片 / 截图（本地识别）</small></button>
   <button class="act" data-imp="score">谱面文件<small>.json .musicxml .mid .txt</small></button>
-  <button class="act" data-imp="audio">音频扒谱<small>内置识别（单音旋律），点选音频文件</small></button>
+  <button class="act" data-imp="audio">音频扒谱<small>内置识别（单音旋律）· 支持 ncm / qmc 解锁</small></button>
   <h4 style="margin-top:12px">从链接导入谱面</h4>
   <div class="srv-row">
     <input id="scoreUrl" type="url" inputmode="url" placeholder="https://…/scores/歌.json" />
     <button class="chip" id="scoreUrlGo">导入</button>
   </div>
   <div class="srv-hint">站点上发布过的谱面直接贴地址；手机跨域已放开（Pages 带 CORS）</div>
-  <h4 style="margin-top:12px">扒谱服务地址（可选）</h4>
-  <div class="srv-row">
-    <input id="srvInput" type="url" inputmode="url" placeholder="http://192.168.1.5:8000" />
-    <button class="chip" id="srvSave">保存</button>
-  </div>
-  <div class="srv-hint" id="srvHint">留空 = 用 App 内置识别；填了则把音频 POST 给电脑上的 <code>uvicorn app:app --host 0.0.0.0 --port 8000</code></div>
+  <details class="adv"><summary>高级：扒谱服务地址（可选）</summary>
+    <div class="srv-row">
+      <input id="srvInput" type="url" inputmode="url" placeholder="http://192.168.1.5:8000" />
+      <button class="chip" id="srvSave">保存</button>
+    </div>
+    <div class="srv-hint" id="srvHint">留空 = 用 App 内置识别；填了则把音频 POST 给电脑上的 <code>uvicorn app:app --host 0.0.0.0 --port 8000</code></div>
+  </details>
 </div>
 
 <div class="pop glass" id="popTuner">
@@ -651,7 +658,7 @@ body.light .subtitle i{background:linear-gradient(90deg,transparent,rgba(62,130,
 
 <input id="fileImg" type="file" accept="image/*" />
 <input id="fileScore" type="file" accept=".json,.musicxml,.xml,.mid,.midi,.txt,.tab" />
-<input id="fileAudio" type="file" accept="audio/*" />
+<input id="fileAudio" type="file" accept="audio/*,.ncm,.qmc0,.qmc2,.qmc3,.qmcflac,.qmcogg,.tkm,.tm0,.tm2,.tm6" />
 <div id="busy" class="hide">处理中…</div>
 <div id="toast"></div>
 </div>
@@ -660,6 +667,7 @@ body.light .subtitle i{background:linear-gradient(90deg,transparent,rgba(62,130,
 <script src="js/importers.js"></script>
 <script src="js/ocr.js"></script>
 <script src="js/transcribe.js"></script>
+<script src="js/decrypt.js"></script>
 <script>
 (function () {
 'use strict';
@@ -819,13 +827,13 @@ function renderPage(p) {
 }
 
 /* ===================== 7. 指板 ===================== */
-const FB = { y0: 30, xRight: 280, gap: 44, r: 14.5 };
+const FB = { y0: 30, xRight: 292, gap: 46, r: 14.5 };
 let fbFy = [];
 function buildFretboard() {
   const svg = $('#fretboard');
   fbFy = [FB.y0];
-  for (let f = 1; f <= 13; f++) fbFy.push(fbFy[f - 1] + 48 * Math.pow(0.945, f - 1));
-  const bottom = fbFy[13] + 34;
+  for (let f = 1; f <= 12; f++) fbFy.push(fbFy[f - 1] + 50 * Math.pow(0.955, f - 1));
+  const bottom = fbFy[12] + 38;
   const sx = i => FB.xRight - i * FB.gap;           // i=0 → 1 弦（高音）
   let g = '';
   g += `<defs>
@@ -885,22 +893,22 @@ function buildFretboard() {
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".6"/>
     </filter>
   </defs>`;
-  g += `<rect class="fb-board" x="30" y="12" width="280" height="${bottom}" rx="7" fill="url(#fbWood)" filter="url(#fbDrop)"/>`;
-  g += `<rect class="fb-sheen" x="30" y="12" width="280" height="${bottom}" rx="7" fill="url(#fbSheen)"/>`;
+  g += `<rect class="fb-board" x="30" y="12" width="280" height="${bottom}" rx="8" fill="url(#fbWood)" filter="url(#fbDrop)"/>`;
+  g += `<rect class="fb-sheen" x="30" y="12" width="280" height="${bottom}" rx="8" fill="url(#fbSheen)"/>`;
   // 琴枕
-  g += `<rect class="fb-nut" x="27" y="18" width="286" height="11" rx="3" fill="url(#fbNut)"/>`;
+  g += `<rect class="fb-nut" x="27" y="18" width="286" height="10" rx="3" fill="url(#fbNut)"/>`;
   // 品丝
-  for (let f = 1; f <= 13; f++) {
-    g += `<rect class="fb-fret" x="29" y="${(fbFy[f] - 1.6).toFixed(1)}" width="282" height="3.2" fill="url(#fbFret)" opacity=".88"/>`;
-    g += `<rect class="fb-fret-sh" x="29" y="${(fbFy[f] + 1.6).toFixed(1)}" width="282" height="2.4" fill="#000" opacity=".42"/>`;
+  for (let f = 1; f <= 12; f++) {
+    g += `<rect class="fb-fret" x="30" y="${(fbFy[f] - 1.2).toFixed(1)}" width="280" height="2.4" fill="url(#fbFret)" opacity=".8"/>`;
+    g += `<rect class="fb-fret-sh" x="30" y="${(fbFy[f] + 1.2).toFixed(1)}" width="280" height="1.8" fill="#000" opacity=".32"/>`;
   }
   // 品记
   [3, 5, 7, 9].forEach(f => {
     const y = (fbFy[f - 1] + fbFy[f]) / 2;
-    g += `<circle class="fb-inlay" cx="170" cy="${y.toFixed(1)}" r="7"/>`;
+    g += `<circle class="fb-inlay" cx="170" cy="${y.toFixed(1)}" r="6.5"/>`;
   });
   { const y = (fbFy[11] + fbFy[12]) / 2;
-    g += `<circle class="fb-inlay" cx="134" cy="${y.toFixed(1)}" r="7"/><circle class="fb-inlay" cx="206" cy="${y.toFixed(1)}" r="7"/>`; }
+    g += `<circle class="fb-inlay" cx="136" cy="${y.toFixed(1)}" r="6.5"/><circle class="fb-inlay" cx="204" cy="${y.toFixed(1)}" r="6.5"/>`; }
   // 品位号
   [3, 5, 7, 9, 12].forEach(f => {
     const y = (fbFy[f - 1] + fbFy[f]) / 2 + 3;
@@ -908,9 +916,9 @@ function buildFretboard() {
   });
   // 琴弦：暗芯 + 高光（缠弦更粗、更暗）
   for (let i = 0; i < 6; i++) {
-    const w = 3.6 - i * 0.42;
-    g += `<line class="fb-str-core" x1="${sx(i)}" y1="16" x2="${sx(i)}" y2="${bottom}" stroke="#0C1014" stroke-opacity=".85" stroke-width="${(w + 1.2).toFixed(2)}" stroke-linecap="round"/>`;
-    g += `<line class="fb-str fb-str-hi" data-str="${i + 1}" x1="${sx(i)}" y1="16" x2="${sx(i)}" y2="${bottom}" stroke="#D6DFE6" stroke-opacity="${(0.26 + i * 0.05).toFixed(2)}" stroke-width="${(w * 0.62).toFixed(2)}" stroke-linecap="round"/>`;
+    const w = 3.0 - i * 0.34;
+    g += `<line class="fb-str-core" x1="${sx(i)}" y1="16" x2="${sx(i)}" y2="${bottom}" stroke="#0C1014" stroke-opacity=".75" stroke-width="${(w + 0.9).toFixed(2)}" stroke-linecap="round"/>`;
+    g += `<line class="fb-str fb-str-hi" data-str="${i + 1}" x1="${sx(i)}" y1="16" x2="${sx(i)}" y2="${bottom}" stroke="#D6DFE6" stroke-opacity="${(0.24 + i * 0.05).toFixed(2)}" stroke-width="${(w * 0.56).toFixed(2)}" stroke-linecap="round"/>`;
   }
   // 动态层
   g += `<g id="fbDyn"></g>`;
@@ -930,13 +938,13 @@ function updateFretboard(chord, notes) {
   $('#fbPos').textContent = '';
   // 正在响的弦 → 高亮
   (notes || []).forEach(n => {
-    g += `<line class="fb-hold" x1="${fbStringX(n.string)}" y1="14" x2="${fbStringX(n.string)}" y2="${fbFy[13] + 34}" stroke-width="${(5 + (6 - n.string) * 0.8).toFixed(1)}" stroke-linecap="round"/>`;
+    g += `<line class="fb-hold" x1="${fbStringX(n.string)}" y1="14" x2="${fbStringX(n.string)}" y2="${fbFy[12] + 38}" stroke-width="${(5 + (6 - n.string) * 0.8).toFixed(1)}" stroke-linecap="round"/>`;
   });
   const nz = frets.filter(f => f > 0);
   if (nz.length) {
     const lo = Math.min(...nz), hi = Math.max(...nz);
     const y1 = fbFy[lo - 1], y2 = fbFy[hi];
-    g += `<g class="fb-box"><rect x="31" y="${(y1 - 5).toFixed(1)}" width="278" height="${(y2 - y1 + 10).toFixed(1)}" rx="10"/></g>`;
+    g += `<g class="fb-box"><rect x="32" y="${(y1 - 4).toFixed(1)}" width="276" height="${(y2 - y1 + 8).toFixed(1)}" rx="10"/></g>`;
     const posEl = $('#fbPos'); if (posEl) posEl.textContent = '第 ' + lo + '–' + hi + ' 品';
   }
   frets.forEach((f, i) => {
@@ -1186,16 +1194,17 @@ function popToggle(pop, anchor) {
   const open = pop.classList.contains('on');
   $$('.pop').forEach(p => p.classList.remove('on'));
   if (open) return;
+  pop.classList.add('on');                       // 先显示，才能量到真实宽度
   const r = anchor.getBoundingClientRect(), a = $('#app').getBoundingClientRect();
   const k = document.body.classList.contains('fit') ? (parseFloat(getComputedStyle($('#app')).getPropertyValue('--s')) || 1) : 1;
   const W = document.body.classList.contains('fit') ? 1440 : a.width / k;
-  const pw = 268;
+  const pw = pop.offsetWidth || 270;
   let left = (r.right - a.left) / k - pw;
+  const panel = document.body.classList.contains('fit') ? 336 : 300;   // 给右侧指板让位
+  if (left + pw > W - panel - 14) left = W - panel - 14 - pw;
   if (left < 12) left = 12;
-  if (left + pw > W - 12) left = W - 12 - pw;
   pop.style.top = ((r.bottom - a.top) / k + 10) + 'px';
   pop.style.left = left + 'px';
-  pop.classList.add('on');
 }
 $('#btnSettings').addEventListener('click', e => { audioHint(); popToggle($('#popSettings'), e.currentTarget); });
 $('#btnTuner').addEventListener('click', e => popToggle($('#popTuner'), e.currentTarget));
@@ -1288,7 +1297,7 @@ function audioHint() {
   if (!a) return;
   const has = !!(localStorage.getItem('gtm_server') || '').trim();
   a.innerHTML = '音频扒谱<small>' + (has ? '发给服务：' + localStorage.getItem('gtm_server')
-    : '内置识别（单音旋律）· 离线可跑') + '</small>';
+    : '内置识别（单音旋律）· 支持 ncm/qmc') + '</small>';
 }
 
 $('#popSettings').addEventListener('click', e => {
@@ -1338,8 +1347,23 @@ $('#fileImg').addEventListener('change', ev => {
   img.src = URL.createObjectURL(f);
 });
 $('#fileAudio').addEventListener('change', async ev => {
-  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  let f = ev.target.files && ev.target.files[0]; ev.target.value = '';
   if (!f) return;
+
+  // 平台加密文件（ncm / qmc v1）先在本地解锁成标准音频
+  if (window.Unlock) {
+    try {
+      const r = await Unlock.unlock(f);
+      if (r) {
+        f = new File([r.blob], r.name, { type: r.blob.type });
+        toast('已解锁 ' + r.kind.toUpperCase() + (r.note || ''));
+      }
+    } catch (e) {
+      toast('解锁失败：' + ((e && e.message) || e));
+      return;
+    }
+  }
+
   const srv = (localStorage.getItem('gtm_server') || '').replace(/\/$/, '');
 
   if (!srv) {  // 没填服务地址 → 用 App 内置识别（纯前端，离线）

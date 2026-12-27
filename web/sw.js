@@ -1,5 +1,5 @@
-const CACHE = 'gtm-v2';
-const ASSETS = ['./', './index.html', './js/model.js', './js/importers.js', './js/ocr.js', './js/transcribe.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'gtm-v3';
+const ASSETS = ['./', './index.html', './js/model.js', './js/importers.js', './js/ocr.js', './js/transcribe.js', './js/decrypt.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
