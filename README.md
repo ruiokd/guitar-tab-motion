@@ -8,7 +8,7 @@
 
 ![双主题对照](docs/v4-终版-双主题.png)
 
-界面规范与验收清单见 [docs/设计稿-v4-玻璃暗色界面.md](docs/设计稿-v4-玻璃暗色界面.md)；v3 的「墨纸 · 雕版」画布版留在 `legacy/v3-canvas-1920.html`，规范见 [docs/DESIGN-v3.md](docs/DESIGN-v3.md)。
+上手先看 [docs/使用说明-一页.md](docs/使用说明-一页.md)；界面规范与验收清单见 [docs/设计稿-v4-玻璃暗色界面.md](docs/设计稿-v4-玻璃暗色界面.md)；v3 的「墨纸 · 雕版」画布版留在 `legacy/v3-canvas-1920.html`，规范见 [docs/DESIGN-v3.md](docs/DESIGN-v3.md)。
 
 ## 界面（v4 终版）
 
