@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "guitar-tab-motion score",
+  "type": "object",
+  "required": ["title", "bpm", "timeSig", "bars"],
+  "properties": {
+    "title": { "type": "string" },
+    "sub": { "type": "string", "description": "副标题，例如「吉他指弹」" },
+    "style": { "type": "string", "description": "例如 FINGERSTYLE" },
+    "bpm": { "type": "number", "minimum": 20, "maximum": 400 },
+    "timeSig": { "type": "string", "pattern": "^[0-9]+/[0-9]+$" },
+    "tuning": { "type": "string", "enum": ["standard", "dropD", "halfDown", "D", "DADGAD", "openD", "openG"] },
+    "capo": { "type": "integer", "minimum": 0, "maximum": 12, "default": 0 },
+    "totalBars": { "type": "integer", "minimum": 1 },
+    "bars": { "type": "array", "items": { "$ref": "#/$defs/bar" } }
+  },
+  "$defs": {
+    "bar": {
+      "type": "object",
+      "required": ["no", "beats"],
+      "properties": {
+        "no": { "type": "integer", "description": "谱面上的小节号" },
+        "chords": { "type": "array", "items": { "type": "string" }, "description": "每拍或每半小节的和弦名" },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["notes"],
+            "properties": {
+              "technique": { "type": "string", "enum": ["", "h", "p", "s", "x", "t"], "default": "" },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["string", "fret"],
+                  "properties": {
+                    "string": { "type": "integer", "minimum": 1, "maximum": 6 },
+                    "fret": { "type": "integer", "minimum": 0, "maximum": 24 },
+                    "finger": { "type": "integer", "minimum": 0, "maximum": 4 },
+                    "midi": { "type": "integer", "minimum": 0, "maximum": 127 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+# guitar-tab-motion · 吉他指弹可视化播放器
+
+把一份谱（GP / MusicXML / 自带 JSON）渲染成「会动的指弹谱」：横向指板手型 + 和弦图 + 六线谱逐拍高亮 + 可变速播放 + 一键导出竖屏视频。手机竖屏优先，纯前端零依赖，可加到主屏幕当 PWA 用。
+
+![M1 预览](docs/m1-v1.png)
+
+## 现在能做什么（M1）
+
+- 竖屏单屏布局：标题 / 小节号 / 当前和弦 + 和弦图 + 手指图例 / 横向 15 品指板 / 六线谱 / 图例 / 状态行 / 进度条
+- 指板：整手手型淡色底 + 当前拍按弦点高亮（带左手 1–4 指编号）
+- 六线谱：两小节窗口、和弦名、小节号、拍号行、当前拍发光竖条 + 逐拍脉冲
+- 播放：内置拨弦合成音源（无外部资源），0.25×–1.5× 变速，单小节循环
+- 交互：点谱面任意拍跳转
+- 导出：canvas + 音频轨录成 WebM（手机浏览器直接下载）
+
+## 跑起来
+
+```bash
+# 任意静态服务器，或直接双击 web/index.html
+python3 -m http.server 8080 -d web
+```
+
+手机上：部署到 GitHub Pages 后在浏览器打开 →「添加到主屏幕」。录音 / 导出等需要安全上下文的 API 必须走 HTTPS。
+
+## 目录
+
+```
+web/                    # 纯静态前端（Pages 根）
+  index.html            # M1 渲染器，单文件零依赖
+shared/score.schema.json # 谱面数据契约（score.json）
+server/                 # 音频扒谱后端（M3，可选）
+docs/                   # 截图与设计记录
+.github/workflows/pages.yml # 推 main 自动部署 Pages
+```
+
+## 谱面数据（score.json）
+
+见 `shared/score.schema.json`。核心是小节数组，每拍给出该拍的音：弦号、品位、左手手指、时值。
+
+```json
+{
+  "title": "不说", "bpm": 120, "timeSig": "4/4", "tuning": "standard",
+  "bars": [
+    { "no": 5, "chords": ["Em7", "Em7", "Dm7", "Dm7"],
+      "beats": [ { "notes": [ { "string": 6, "fret": 7, "finger": 1 } ] } ] }
+  ]
+}
+```
+
+## 路线图
+
+- M1 ✅ 渲染器（当前）
+- M2 alphaTab 接入：读 `.gp3/.gp4/.gp5/.gpx/.musicxml/.mxl/.atex`，直接出谱面 + 音频
+- M3 扒谱后端：Demucs(htdemucs_6s) → Basic Pitch → Viterbi 指法 → score.json
+- M4 成片导出：1080×1920 60fps 视频渲染；Capacitor 打包 Android APK
+
+## 许可
+
+MIT
