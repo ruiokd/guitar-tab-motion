@@ -11,7 +11,7 @@
 - 步骤 1 ✅ 渲染器 M1：单文件 `web/index.html`，1080×1200 虚拟画布，指板手型/和弦图/六线谱高亮/变速/循环/点拍跳转/WebM 导出
 - 步骤 2 ✅ 仓库骨架：README / LICENSE / .gitignore / manifest / sw.js / icon.svg / Pages 工作流 / score.schema.json，2 个 commit
 - 步骤 3 ✅ 已上线：3 个 commit 推到 `ruiokd/guitar-tab-motion`，Pages（Actions 方式）构建成功，https://ruiokd.github.io/guitar-tab-motion/ 返回 200；临时 classic PAT 已删除（验证 401）
-- 步骤 4 ⬜ P1：横屏布局重构（LandscapeShell：顶栏档位切换 + 指板 + 六线谱 + 底部控制条）
+- 步骤 4 ✅ P1 横屏：1920×1080 画布；顶栏（标题/小节/L1–L4 chips/导入/导出/主题）、指板、和弦面板 + 和弦条、四小节六线谱、底部控制条；旧竖屏存 legacy/portrait.html；APK 改 landscape 重打（45KB）
 - 步骤 5 ⬜ P2：文件谱导入（alphaTab 读 gp/musicxml + ASCII tab 解析）
 - 步骤 6 ⬜ P3：图片六线谱 OCR（本地纯 CV）+ 对照校对界面
 - 步骤 7 ⬜ P4：arrange(L1..L4) 分级编配（同曲多档，见 PLAN-v2 §二）

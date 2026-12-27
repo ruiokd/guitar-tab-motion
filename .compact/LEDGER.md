@@ -26,3 +26,10 @@ GitHub WebView 已退出登录（github.com 显示营销页），再进需 2FA�
 已开技能：large-project-workflow + live-compact + ask-gate + skill-creator；改进记 harness_rsi。
 下一步 P1：横屏重构 1920x1080 虚拟画布，竖屏旧版留 legacy/。
 
+## r000005 · 第5轮：P1 横屏布局 + L1–L4 档位（turn）
+P1 横屏落地：web/index.html 重写为 1920x1080，顶栏(L1-L4 档位/导入/导出/主题) + 指板 + 和弦面板/和弦条 + 四小节六线谱 + 底栏(播放/前后/进度/变速/循环/换档)。
+arrange(level) 四档：L1 两节点旋律、L2 每拍旋律+首拍低音、L3 分解(去内声部)、L4 全；点档位切换即变谱。
+浅色(暖白/蓝/橙)为默认，?theme=dark 或左上 ☾ 切深色；旧竖屏存 legacy/portrait.html。
+APK 改 landscape 重打：45KB，sha256 bc9e751b…；/chat/outputs 已更新。
+踩坑：drawTopBar 里引用了 forEach 外部变量 L → ReferenceError 整屏空白；已删。
+
