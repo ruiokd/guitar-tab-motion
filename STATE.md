@@ -21,7 +21,7 @@
 - 步骤 6 🟡 APK ✅ 已出：`dist/guitar-tab-motion.apk`（41KB，无权限，离线 WebView 壳，竖屏锁定）；构建脚本 `android/build_apk.sh`（aapt+javac+dx+apksigner，无 Gradle）
 - 步骤 7 ⬜ M4：1080×1920 60fps 成片导出
 
-- 步骤 4c ✅ v4 玻璃暗色界面（2026-12-27）：`web/index.html` 整体重写为 DOM + SVG（不再是画布），1440×810 设计稿 + 横屏等比缩放；玻璃拟物卡 / 和弦图随把位 / 发光音符徽章 / 指板看板（品丝·珍珠品记·把位虚框）/ 波形 + 32 小节刻度 + A-B 循环底纹 / WebAudio 拨弦与节拍器 / 弹层（档位·调音器·导入）/ 深链 `?bar=&theme=&play=`。规范与验收见 `docs/设计稿-v4-玻璃暗色界面.md`；截图 `docs/v4-墨夜.png`、`v4-宣纸.png`、`v4-1080p.png`；亮色皮肤 = 水墨留白 · 温润玉石（宣纸底 + 远山 <svg class="mountains">、青白玉玻璃卡、朱砂印章、青玉/暖珀/黛青/朱砂 指法色、紫檀指板、青玉播放键与波形；整页亮度 230，暗色 58 不动）；旧画布版存 `legacy/v3-canvas-1920.html`；APK 重打 66KB（未 commit，未 push）
+- 步骤 4c ✅ v4 玻璃暗色界面（2026-12-27）：`web/index.html` 整体重写为 DOM + SVG（不再是画布），1440×810 设计稿 + 横屏等比缩放；玻璃拟物卡 / 和弦图随把位 / 发光音符徽章 / 指板看板（品丝·珍珠品记·把位虚框）/ 波形 + 32 小节刻度 + A-B 循环底纹 / WebAudio 拨弦与节拍器 / 弹层（档位·调音器·导入）/ 深链 `?bar=&theme=&play=`。规范与验收见 `docs/设计稿-v4-玻璃暗色界面.md`；截图 `docs/v4-墨夜.png`、`v4-宣纸.png`、`v4-1080p.png`；亮色皮肤 = 水墨留白 · 温润玉石（宣纸底 + 远山 <svg class="mountains">、青白玉玻璃卡、朱砂印章、青玉/暖珀/黛青/朱砂 指法色、紫檀指板、青玉播放键与波形；整页亮度 230，暗色 58 不动）；旧画布版存 `legacy/v3-canvas-1920.html`；APK 重打 66KB
 
 ## 三、当前规模
 `web/index.html` 约 1030 行（CSS 变量 + 布局 + 渲染 + 音频，全在一个文件里）；`web/js/{model,importers,ocr}.js` 仍是数据层依赖（缺失时有兜底常量，页面不会白屏）；无构建链、无 npm 依赖。
@@ -48,10 +48,10 @@
 2. A-B 循环区间可拖选（现固定当前页）。
 3. DOM 版成片导出（v3 的 canvas 录制路径失效，需要新方案：CSS 动画 + MediaRecorder of captured stream 不行，考虑回到 canvas 只做录制层）。
 4. L1–L4 各档截图回归 + 导入器（MusicXML/OCR/扒谱）在新排版下的回归。
-5. 提交并推送（本地改动未 commit）。
+5. ~~提交并推送~~ ✅ 已推 `b7aff56`（2026-12-27），Pages 部署 success，站点 https://ruiokd.github.io/guitar-tab-motion/ 已跑 v4（页面里能读到 `水墨留白`/`mountains` 标记）。
 
 ## 七、已知待办与坑
-- 沙箱内无 GitHub 凭证（无 gh、无 ~/.ssh、无 token 文件），push 必须靠用户给通道。
+- 沙箱内无 GitHub 凭证（无 gh、无 ~/.ssh、无 token 文件）；可行通道：应用内浏览器登 github.com（用户手输 2FA）→ 建 classic PAT（push 含 .github/workflows 改动时要带 workflow scope）→ `git -c http.version=HTTP/1.1 push https://ruiokd:<PAT>@github.com/... main` → 回设置页删 token。git 首次握手偶发 gnutls 失败，重试即可。
 - 浏览器（应用内 WebView）仍保留 `@ruiokd` 的登录 cookie，那是另一套凭证，shell 用不到。
 - 应用内浏览器不能跑 `.app.html`（WebView 版本低于 152），也不支持截图落盘 → 视觉验证用 `/workspace/.pw/chrome-linux/chrome --headless=new --disable-dev-shm-usage --user-data-dir=/tmp/chrN --screenshot`。
 - Chrome headless 桌面最小窗口约 500px，窄屏要看真实宽度得在 WebView 里量 `getBoundingClientRect()`。
@@ -60,7 +60,7 @@
 - v4 是 DOM+SVG，不用再按 v3 的「纯 Canvas 2D」铁律执行；但零外链、单一契约、单一时间源三条不变。
 - 截图注意：`--window-size=1344,847` 才拿到 1344×756 的视口（headless 会吃掉约 91px 的窗口边框）。
 - GitHub WebView 登录已退出（2026-12-27），再进 github.com 需要账号密码 + 2FA。
-- 本地还有 1 个 commit（STATE 更新）待推。
+- 2026-12-27：v4 已推 `b7aff56`；临时 classic PAT（repo+workflow）用完即删，token 列表只剩过期的 `exp-ledger`。沙箱内仍无长期凭证，下次 push 还得走浏览器登录 → 建临时 PAT → 推 → 删。
 - 已推送到 `cc84aea`（P1 横屏 + APK），Pages 部署 success，站点 title 已变 `指弹谱 · guitar-tab-motion`；临时 PAT 已删（401），WebView 已退出登录（`/settings/tokens` → 跳 `/login`，需密码 + 2FA）。
 
 ## 八、续接提示词
