@@ -26,6 +26,15 @@
       "raw": null,
       "state": "open",
       "ts": "2026-12-27 12:40:28"
+    },
+    {
+      "id": "r000004",
+      "kind": "turn",
+      "title": "第4轮：改口定方案 v2（横屏 + 多格式导入 + 分级编配）",
+      "summary": "用户改口：产品=横屏、能导入任意谱源（图片优先，文件/音频同样需要）、同一首生成多档编配（L1 骨架→L4 完整指弹）。\n写 docs/PLAN-v2.md：三入口导入管线（本地纯CV六线谱OCR / homr / alphaTab / Demucs+BasicPitch）、结果回传三条路（GH Actions inbox→scores、局域网 FastAPI、手机本地）。\n已开技能：large-project-workflow + live-compact + ask-gate + skill-creator；改进记 harness_rsi。\n下一步 P1：横屏重构 1920x1080 虚拟画布，竖屏旧版留 legacy/。",
+      "raw": null,
+      "state": "open",
+      "ts": "2026-12-27 12:48:54"
     }
   ]
 }

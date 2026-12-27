@@ -2,16 +2,20 @@
 
 > 跨会话续接用。新会话第一件事：读它，然后从「下一步」继续。
 
-## 一、项目一句话
-把一份吉他指弹谱渲染成"会动的谱"：横向指板手型 + 和弦图 + 六线谱逐拍高亮 + 变速播放 + 竖屏视频导出。手机浏览器/PWA 优先。
-不做：完整曲库、乐谱编辑器、账号体系。
+## 一、项目一句话（2026-12-27 改口，见 docs/PLAN-v2.md）
+手机横屏的指弹谱工作台：**导入任意谱源（图片/文件/音频）→ 统一 score.json → 按档位出多版编配（L1 骨架 → L4 完整指弹）→ 指板 + 六线谱逐拍高亮播放**。
+不做：曲库平台、协作、印刷排版。M1 的竖屏渲染核保留为渲染引擎，产品形态改为**横屏**。
 工程根目录：`/workspace/guitar-tab-motion`（GitHub：`ruiokd/guitar-tab-motion`，Public；Pages：https://ruiokd.github.io/guitar-tab-motion/ ）
 
 ## 二、进度
 - 步骤 1 ✅ 渲染器 M1：单文件 `web/index.html`，1080×1200 虚拟画布，指板手型/和弦图/六线谱高亮/变速/循环/点拍跳转/WebM 导出
 - 步骤 2 ✅ 仓库骨架：README / LICENSE / .gitignore / manifest / sw.js / icon.svg / Pages 工作流 / score.schema.json，2 个 commit
 - 步骤 3 ✅ 已上线：3 个 commit 推到 `ruiokd/guitar-tab-motion`，Pages（Actions 方式）构建成功，https://ruiokd.github.io/guitar-tab-motion/ 返回 200；临时 classic PAT 已删除（验证 401）
-- 步骤 4 ⬜ M2：接 alphaTab，读 `.gp3/.gp4/.gp5/.gpx/.musicxml/.mxl/.atex`
+- 步骤 4 ⬜ P1：横屏布局重构（LandscapeShell：顶栏档位切换 + 指板 + 六线谱 + 底部控制条）
+- 步骤 5 ⬜ P2：文件谱导入（alphaTab 读 gp/musicxml + ASCII tab 解析）
+- 步骤 6 ⬜ P3：图片六线谱 OCR（本地纯 CV）+ 对照校对界面
+- 步骤 7 ⬜ P4：arrange(L1..L4) 分级编配（同曲多档，见 PLAN-v2 §二）
+- 步骤 8 ⬜ P5：音频扒谱——GitHub Actions（inbox/ → scores/ 回传）或局域网 FastAPI（Demucs+BasicPitch+Viterbi）
 - 步骤 5 ⬜ M3：扒谱后端（Demucs htdemucs_6s → Basic Pitch → Viterbi 指法 → score.json）
 - 步骤 6 🟡 APK ✅ 已出：`dist/guitar-tab-motion.apk`（41KB，无权限，离线 WebView 壳，竖屏锁定）；构建脚本 `android/build_apk.sh`（aapt+javac+dx+apksigner，无 Gradle）
 - 步骤 7 ⬜ M4：1080×1920 60fps 成片导出
@@ -34,9 +38,9 @@
 - 状态行从右往左排版（`items` 循环），避免右对齐文字互相压。
 - 窄屏：`#app{width:100vw;overflow:hidden}`、HUD `flex-wrap: wrap`（360 宽实测 canvas 360×400 不溢出）。
 
-## 六、下一步（M2）
-读 alphaTab（npm `@coderline/alphatab`）解析 `.gp5/.gpx/.musicxml/.mxl` → 转成 score.json 喂给现有渲染器。
-验收：拖入一个 .gp5 文件，指板/六线谱能逐拍跟着 alphaTab 播放进度走。
+## 六、下一步（P1 横屏）
+把 `web/index.html` 的 1080×1200 竖屏改成横屏 16:9（1920×1080 虚拟画布）：顶栏（标题 / 小节 / L1–L4 档位 chips / 导入按钮）+ 指板（占上半）+ 六线谱（占下半，自动滚动居中当前小节）+ 底部控制条（播放 / 前后 / 进度 / 变速 / 循环 / BPM）。
+验收：手机横屏（WebView 量 rect 无溢出）+ chrome headless 截图核版式；旧竖屏版留在 `legacy/portrait.html`。
 
 ## 七、已知待办与坑
 - 沙箱内无 GitHub 凭证（无 gh、无 ~/.ssh、无 token 文件），push 必须靠用户给通道。
@@ -49,8 +53,9 @@
 - 本地 2 个 commit 待推（STATE 更新 / APK），下次有 token 时 `git push origin main`。
 
 ## 八、续接提示词
-> 继续做 guitar-tab-motion。先读 `/workspace/guitar-tab-motion/STATE.md`。
-> 现在做第 3 步收尾（push + Pages）或第 4 步 M2（alphaTab 接入）。别改 `web/index.html` 的三条铁律。
+> 继续做 guitar-tab-motion。先读 `/workspace/guitar-tab-motion/STATE.md` 和 `docs/PLAN-v2.md`。
+> 产品形态：手机横屏；能力：导入图片/文件/音频谱 → score.json → L1–L4 多档编配 → 播放。
+> 现在做 P1 横屏布局。别改三条铁律（零依赖渲染、单一 score.json 契约、state.beat 单一时间源）。
 
 ## 九、交付语气约定
 简体中文，短段落，先给工件再解释；数字/结论要标"已验证 / 未验证"。

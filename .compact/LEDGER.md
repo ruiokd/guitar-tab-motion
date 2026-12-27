@@ -20,3 +20,9 @@ APK 出炉：android/ 无 Gradle 工程（aapt+javac+dx+apksigner），assets/in
 GitHub WebView 已退出登录（github.com 显示营销页），再进需 2FA。
 待办：2 个本地 commit 未推。
 
+## r000004 · 第4轮：改口定方案 v2（横屏 + 多格式导入 + 分级编配）（turn）
+用户改口：产品=横屏、能导入任意谱源（图片优先，文件/音频同样需要）、同一首生成多档编配（L1 骨架→L4 完整指弹）。
+写 docs/PLAN-v2.md：三入口导入管线（本地纯CV六线谱OCR / homr / alphaTab / Demucs+BasicPitch）、结果回传三条路（GH Actions inbox→scores、局域网 FastAPI、手机本地）。
+已开技能：large-project-workflow + live-compact + ask-gate + skill-creator；改进记 harness_rsi。
+下一步 P1：横屏重构 1920x1080 虚拟画布，竖屏旧版留 legacy/。
+
