@@ -38,3 +38,10 @@ APK 改 landscape 重打：45KB，sha256 bc9e751b…；/chat/outputs 已更新�
 删除 token（复验 401）→ /logout 退出 → /settings/tokens 跳 /login（需密码+2FA），状态回到要求。
 遗留：本地 1 个 commit（STATE 更新）待推。
 
+## r000007 · 第7轮：P2 文件导入 + P3 OCR + P5 音频管线（turn）
+P2/P4/P5 代码落地：importers.js(MusicXML/MIDI/ASCII/score.json)、model.js(通用 score+arrange)、ocr.js(纯前端六线谱 OCR)。
+测试 test/unit.html：ASCII/MusicXML/MIDI 解析通过；OCR 合成图 4 数字全对(0.87-0.93)，整屏截图不可靠。
+server/transcribe.py + app.py(FastAPI /transcribe) + requirements.txt + .github/workflows/transcribe.yml(inbox→scores commit)。
+APK 重打 58K（assets 含 js/），sha256 2a84e1fe…；web/index.html 数据驱动重写，支持任意 score 载入。
+未验证：basic-pitch/demucs 未实跑；.gp* 未接；OCR 校对界面未做。
+

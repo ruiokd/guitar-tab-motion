@@ -53,6 +53,15 @@
       "raw": null,
       "state": "open",
       "ts": "2026-12-27 12:57:23"
+    },
+    {
+      "id": "r000007",
+      "kind": "turn",
+      "title": "第7轮：P2 文件导入 + P3 OCR + P5 音频管线",
+      "summary": "P2/P4/P5 代码落地：importers.js(MusicXML/MIDI/ASCII/score.json)、model.js(通用 score+arrange)、ocr.js(纯前端六线谱 OCR)。\n测试 test/unit.html：ASCII/MusicXML/MIDI 解析通过；OCR 合成图 4 数字全对(0.87-0.93)，整屏截图不可靠。\nserver/transcribe.py + app.py(FastAPI /transcribe) + requirements.txt + .github/workflows/transcribe.yml(inbox→scores commit)。\nAPK 重打 58K（assets 含 js/），sha256 2a84e1fe…；web/index.html 数据驱动重写，支持任意 score 载入。\n未验证：basic-pitch/demucs 未实跑；.gp* 未接；OCR 校对界面未做。",
+      "raw": null,
+      "state": "open",
+      "ts": "2026-12-27 13:06:27"
     }
   ]
 }

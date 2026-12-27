@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<pre id="out">running…</pre>
+<canvas id="cv" width="900" height="260"></canvas>
+<script src="../web/js/model.js"></script>
+<script src="../web/js/importers.js"></script>
+<script src="../web/js/ocr.js"></script>
+<script>
+const out = document.getElementById('out');
+const lines = [];
+function log(s) { lines.push(s); out.textContent = lines.join('\n'); }
+
+try {
+  /* 1) ASCII tab */
+  const ascii = [
+    'e|-----7-----5---|-----0-----2---|',
+    'B|-8-----7-----5-|-8-----7-----0-|',
+    'G|---7-----9-----|---7-----9-----|',
+    'D|-----9-----7---|-----9-----7---|',
+    'A|-7-----5-------|-7-----5-------|',
+    'E|---------------|---------------|',
+  ].join('\n');
+  const s1 = Importers.parseAsciiTab(ascii);
+  log('ASCII bars=' + s1.bars.length + ' beat0=' + JSON.stringify(s1.bars[0].beats[0].notes));
+
+  /* 2) MusicXML */
+  const xml = `<?xml version="1.0"?>
+  <score-partwise><work><work-title>Test</work-title></work><part id="P1">
+  <measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+  <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration></note>
+  <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration></note>
+  <note><pitch><step>B</step><octave>4</octave></pitch><duration>8</duration></note>
+  </measure></part></score-partwise>`;
+  const s2 = Importers.parseMusicXML(xml);
+  log('XML title=' + s2.title + ' bars=' + s2.bars.length + ' b0=' + JSON.stringify(s2.bars[0].beats[0].notes)
+    + ' b1=' + JSON.stringify(s2.bars[0].beats[1].notes));
+
+  /* 3) MIDI（现场拼一段：C4 E4 G4 各一拍） */
+  function mkMidi() {
+    const trk = [];
+    const push = (b) => trk.push(b);
+    const vlq = (n) => { const a = [n & 0x7f]; n >>= 7; while (n) { a.unshift((n & 0x7f) | 0x80); n >>= 7; } a.forEach(push); };
+    push(0x00); push(0xff); push(0x51); push(0x03); push(0x07); push(0xa1); push(0x20); // 500000us=120bpm
+    push(0x00); push(0xff); push(0x58); push(0x04); push(0x04); push(0x02); push(0x18); push(0x08);
+    const notes = [60, 64, 67];
+    notes.forEach(m => { vlq(0); push(0x90); push(m); push(0x64); vlq(480); push(0x80); push(m); push(0x00); });
+    vlq(0); push(0xff); push(0x2f); push(0x00);
+    const bytes = [0x4d,0x54,0x68,0x64,0,0,0,6, 0,1, 0,1, 1,0xe0];
+    bytes.push(0x4d,0x54,0x72,0x6b, (trk.length>>24)&255, (trk.length>>16)&255, (trk.length>>8)&255, trk.length&255);
+    return new Uint8Array(bytes.concat(trk)).buffer;
+  }
+  const s3 = Importers.parseMidi(mkMidi());
+  log('MIDI bpm=' + s3.bpm + ' bars=' + s3.bars.length + ' b0=' + JSON.stringify(s3.bars[0].beats[0].notes)
+    + ' b1=' + JSON.stringify(s3.bars[0].beats[1].notes) + ' b2=' + JSON.stringify(s3.bars[0].beats[2].notes));
+
+  /* 4) OCR：合成一张干净六线谱图再识别 */
+  const cv = document.getElementById('cv');
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = '#111'; g.lineWidth = 2;
+  const ys = [40, 70, 100, 130, 160, 190];
+  ys.forEach(y => { g.beginPath(); g.moveTo(30, y); g.lineTo(870, y); g.stroke(); });
+  g.beginPath(); g.moveTo(30, 30); g.lineTo(30, 200); g.stroke();
+  g.beginPath(); g.moveTo(450, 30); g.lineTo(450, 200); g.stroke();
+  g.beginPath(); g.moveTo(870, 30); g.lineTo(870, 200); g.stroke();
+  g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  [['7', 120, 70], ['9', 200, 130], ['5', 280, 40], ['0', 560, 160]].forEach(([d, x, y]) => {
+    g.fillStyle = '#fff'; g.fillRect(x - 14, y - 16, 28, 32);
+    g.fillStyle = '#111'; g.fillText(d, x, y);
+  });
+  const s4 = OCR.ocrTabImage(cv);
+  log('OCR bars=' + s4.bars.length + ' blobs=' + s4._ocr.blobs + ' lines=' + JSON.stringify(s4._ocr.lines) + ' sp=' + s4._ocr.spacing); log('OCRDBG ' + JSON.stringify(s4._ocr.debug)); log('OCR b0=' + JSON.stringify(s4.bars[0].beats) + ' b1=' + JSON.stringify(s4.bars[1] && s4.bars[1].beats));
+
+  log('DONE');
+} catch (e) {
+  log('ERROR ' + (e && e.stack || e));
+}
+</script>

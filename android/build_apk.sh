@@ -21,7 +21,7 @@ rm -rf "$OUT" assets
 mkdir -p "$OUT/classes" "$OUT/dex" assets "$DIST"
 
 # 1. 网页载荷（与 web/index.html 同一份，单文件自包含）
-cp ../web/index.html assets/index.html
+cp -r ../web/. assets/
 
 # 2. 资源 + manifest → 基础 apk
 "$AAPT" package -f -M AndroidManifest.xml -S res -A assets \

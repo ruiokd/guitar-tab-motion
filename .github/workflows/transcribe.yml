@@ -1,0 +1,46 @@
+name: Transcribe inbox
+
+on:
+  push:
+    paths:
+      - "inbox/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  transcribe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install basic-pitch librosa soundfile numpy
+
+      - name: Transcribe inbox → scores
+        run: |
+          mkdir -p scores
+          shopt -s nullglob
+          files=(inbox/*.mp3 inbox/*.wav inbox/*.m4a inbox/*.flac inbox/*.ogg inbox/*.aac)
+          if [ ${#files[@]} -eq 0 ]; then echo "inbox 里没有音频，跳过"; exit 0; fi
+          for f in "${files[@]}"; do
+            echo "== $f"
+            python server/transcribe.py "$f" -o "scores/$(basename "${f%.*}").json" || echo "失败：$f"
+          done
+          ls -l scores
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scores
+          git diff --cached --quiet || git commit -m "scores: transcribe inbox ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git push

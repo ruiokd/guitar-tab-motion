@@ -10,21 +10,77 @@
 <style>
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #efe9de; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #efe9de; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", sans-serif; }
   #app { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
   #stage { width: 100%; max-height: 100%; aspect-ratio: 16 / 9; display: block; touch-action: manipulation; }
-  #file { display: none; }
+  .hide { display: none !important; }
+  input[type=file] { display: none; }
+
+  #menu {
+    position: fixed; inset: 0; background: rgba(10, 14, 20, .45);
+    display: flex; align-items: center; justify-content: center; z-index: 10;
+  }
+  .sheet {
+    background: #fbf8f2; color: #222; border-radius: 20px; padding: 18px;
+    width: min(420px, 86vw); box-shadow: 0 18px 50px rgba(0,0,0,.3);
+  }
+  .sheet h3 { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+  .sheet button {
+    display: block; width: 100%; margin: 8px 0; padding: 13px 14px; font-size: 16px;
+    border-radius: 999px; border: 1px solid #d9d3c7; background: #fff; color: #222; text-align: left;
+  }
+  .sheet button b { font-weight: 600; }
+  .sheet button span { color: #7c8598; font-size: 13px; margin-left: 8px; }
+  .sheet input[type=text] {
+    width: 100%; padding: 11px 12px; font-size: 15px; border-radius: 12px;
+    border: 1px solid #d9d3c7; margin: 4px 0 10px; background: #fff;
+  }
+  .sheet .row { display: flex; gap: 8px; margin-top: 6px; }
+  .sheet .row button { width: auto; flex: 1; text-align: center; }
+  .sheet .primary { background: #6F8FC4; border-color: #6F8FC4; color: #fff; }
+  #busy { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,14,20,.4); color: #fff; font-size: 16px; z-index: 9; }
 </style>
 </head>
 <body>
 <div id="app">
   <canvas id="stage"></canvas>
-  <input id="file" type="file" accept=".json,.gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.mid,.midi,.txt,image/*,audio/*" />
 </div>
+
+<input id="fileImg" type="file" accept="image/*" />
+<input id="fileScore" type="file" accept=".json,.musicxml,.xml,.mid,.midi,.txt,.tab" />
+<input id="fileAudio" type="file" accept="audio/*" />
+
+<div id="menu" class="hide">
+  <div class="sheet">
+    <h3 id="menuTitle">导入</h3>
+    <div id="menuList">
+      <button data-act="img"><b>图片谱</b><span>六线谱照片 / 截图（本地识别）</span></button>
+      <button data-act="score"><b>谱面文件</b><span>.json / .musicxml / .mid / .txt 六线谱</span></button>
+      <button data-act="audio"><b>音频</b><span>发给扒谱服务（需先填地址）</span></button>
+      <button data-act="server"><b>扒谱服务地址</b><span>如 http://192.168.1.5:8000</span></button>
+    </div>
+    <div id="menuServer" class="hide">
+      <input id="serverInput" type="text" placeholder="http://192.168.1.5:8000" />
+      <div class="row">
+        <button id="serverSave" class="primary">保存</button>
+        <button id="serverClear">清空</button>
+        <button data-act="back">返回</button>
+      </div>
+    </div>
+    <div class="row"><button data-act="close">关闭</button></div>
+  </div>
+</div>
+
+<div id="busy" class="hide">处理中…</div>
+
+<script src="js/model.js"></script>
+<script src="js/importers.js"></script>
+<script src="js/ocr.js"></script>
 <script>
 /* =========================================================================
-   guitar-tab-motion · P1 横屏渲染器（零依赖，单文件）
-   虚拟画布 1920 x 1080
+   guitar-tab-motion · P2 横屏渲染器（数据驱动：score 对象 → 画布）
    ========================================================================= */
 const VW = 1920, VH = 1080;
 const cv = document.getElementById('stage');
@@ -32,8 +88,7 @@ const ctx = cv.getContext('2d');
 
 function fitCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = VW * dpr;
-  cv.height = VH * dpr;
+  cv.width = VW * dpr; cv.height = VH * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 fitCanvas();
@@ -42,25 +97,19 @@ window.addEventListener('resize', fitCanvas);
 /* ---------------- 主题 ---------------- */
 const THEMES = {
   light: {
-    bgA: '#FDFBF7', bgB: '#EDE7DB',
-    ink: '#222A36', dim: '#7E8798', faint: '#AEB6C4',
-    blue: '#6F8FC4', orange: '#E3A071', teal: '#3F9C86',
-    panel: 'rgba(255,255,255,0.72)', panelLine: 'rgba(120,130,150,0.20)',
-    string: 'rgba(96,86,72,0.45)', tabLine: 'rgba(96,86,72,0.40)',
-    glow: 'rgba(111,143,196,0.75)', soft: 'rgba(111,143,196,0.16)',
-    shadow: 'rgba(60,50,35,0.18)'
+    bgA: '#FDFBF7', bgB: '#EDE7DB', ink: '#222A36', dim: '#7E8798', faint: '#AEB6C4',
+    blue: '#6F8FC4', orange: '#E3A071', panel: 'rgba(255,255,255,0.72)',
+    panelLine: 'rgba(120,130,150,0.20)', string: 'rgba(96,86,72,0.45)', tabLine: 'rgba(96,86,72,0.40)',
+    glow: 'rgba(111,143,196,0.75)', soft: 'rgba(111,143,196,0.16)', shadow: 'rgba(60,50,35,0.18)',
   },
   dark: {
-    bgA: '#0A1622', bgB: '#04070C',
-    ink: '#E9F4FB', dim: 'rgba(196,222,240,0.76)', faint: 'rgba(160,200,225,0.42)',
-    blue: '#63D9C8', orange: '#F0A868', teal: '#7FF6E2',
-    panel: 'rgba(8,20,30,0.60)', panelLine: 'rgba(120,200,225,0.22)',
-    string: 'rgba(225,240,250,0.62)', tabLine: 'rgba(205,228,240,0.45)',
-    glow: 'rgba(110,240,225,0.85)', soft: 'rgba(110,240,225,0.16)',
-    shadow: 'rgba(0,0,0,0.5)'
+    bgA: '#0A1622', bgB: '#04070C', ink: '#E9F4FB', dim: 'rgba(196,222,240,0.76)', faint: 'rgba(160,200,225,0.42)',
+    blue: '#63D9C8', orange: '#F0A868', panel: 'rgba(8,20,30,0.60)',
+    panelLine: 'rgba(120,200,225,0.22)', string: 'rgba(225,240,250,0.62)', tabLine: 'rgba(205,228,240,0.45)',
+    glow: 'rgba(110,240,225,0.85)', soft: 'rgba(110,240,225,0.16)', shadow: 'rgba(0,0,0,0.5)',
   }
 };
-let themeName = (new URLSearchParams(location.search).get('theme') === 'dark') ? 'dark' : 'light';
+let themeName = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
 const T = () => THEMES[themeName];
 function applyPageTheme() {
   document.documentElement.style.background = THEMES[themeName].bgB;
@@ -68,88 +117,33 @@ function applyPageTheme() {
 }
 applyPageTheme();
 
-/* ---------------- 谱面数据 ---------------- */
-const SCORE = {
-  title: '不说', sub: '吉他指弹', style: 'FINGERSTYLE',
-  tuning: '标准调弦', timeSig: '4/4', bpm: 120, totalBars: 9,
-};
-const SHAPES = {
-  'Em7':   [7,  8,  7,  9,  7,  7],
-  'Dm7':   [5,  6,  5,  7,  5, -1],
-  'Cmaj7': [7,  8,  9,  9, 10,  8],
-  'B7':    [2,  0,  2,  1,  2, -1],
-};
-const OPEN_MIDI = [64, 59, 55, 50, 45, 40];
-const FINGERS = Object.fromEntries(
-  Object.entries(SHAPES).map(([k, v]) => {
-    const uniq = [...new Set(v.filter(f => f > 0))].sort((a, b) => a - b);
-    return [k, v.map(f => (f > 0 ? Math.min(uniq.indexOf(f) + 1, 4) : 0))];
-  })
-);
-const BARS = [
-  { no: 5, beats: ['Em7', 'Em7', 'Dm7', 'Dm7'] },
-  { no: 6, beats: ['Cmaj7', 'Cmaj7', 'B7', 'B7'] },
-  { no: 7, beats: ['Em7', 'Em7', 'Dm7', 'Dm7'] },
-  { no: 8, beats: ['Cmaj7', 'Cmaj7', 'B7', 'B7'] },
-  { no: 9, beats: ['Em7', 'Em7', 'Em7', 'Em7'] },
-];
-const BEATS_PER_BAR = 4;
-const TOTAL_BEATS = BARS.length * BEATS_PER_BAR;
-
-function bassString(chord) {
-  const s = SHAPES[chord];
-  for (let i = 5; i >= 0; i--) if (s[i] >= 0) return i;
-  return 5;
-}
-/* 完整编配（L4）的每拍音符 */
-function baseNotes(barIdx, beatIdx) {
-  const ch = BARS[barIdx].beats[beatIdx];
-  const frets = SHAPES[ch], fingers = FINGERS[ch];
-  const b = bassString(ch);
-  const pat = [[b], [2, 3], [b, 4], [2, 3, 1]][beatIdx % 4];
-  return pat.filter(s => frets[s] >= 0).map(s => ({
-    string: s, fret: frets[s], finger: fingers[s], midi: OPEN_MIDI[s] + frets[s],
-  }));
-}
-/* ---------------- 分级编配 arrange(level) ---------------- */
-const LEVELS = [
-  { id: 1, name: '骨架', desc: '每小节两个节点，只弹旋律' },
-  { id: 2, name: '根音', desc: '每拍旋律 + 每小节第一拍低音' },
-  { id: 3, name: '分解', desc: '分解和弦走满四拍' },
-  { id: 4, name: '完整', desc: '旋律 + 低音 + 内声部' },
-];
+/* ---------------- 当前谱面 ---------------- */
+const M = window.Model;
+let S = M.demoScore();
 let level = 4;
 
-function arrange(barIdx, beatIdx, lv) {
-  const all = baseNotes(barIdx, beatIdx);
-  if (lv >= 4) return all;
-  if (!all.length) return [];
-  const byPitch = all.slice().sort((a, b) => b.midi - a.midi);
-  const melody = byPitch[0];
-  const bass = byPitch[byPitch.length - 1];
-
-  if (lv === 3) {
-    // 分解和弦：每拍保留全部，但去掉内声部（第 3 个音以上）
-    return all.length > 2 ? all.slice(0, 2) : all;
-  }
-  if (lv === 2) {
-    const out = [melody];
-    if (beatIdx === 0 && bass.midi !== melody.midi) out.push(bass);
-    return out;
-  }
-  // L1：只在第 1、3 拍弹旋律
-  return beatIdx % 2 === 0 ? [melody] : [];
+const beatsPerBar = 4;
+function totalBeats() { return S.bars.length * beatsPerBar; }
+function notesFor(barIdx, beatIdx) {
+  const bar = S.bars[barIdx];
+  if (!bar) return [];
+  const b = bar.beats[beatIdx];
+  return b ? M.arrangeNotes(b.notes, beatIdx, level) : [];
 }
-function notesFor(barIdx, beatIdx) { return arrange(barIdx, beatIdx, level); }
+function chordAt(barIdx, beatIdx) {
+  const bar = S.bars[barIdx];
+  if (!bar) return '';
+  const b = bar.beats[beatIdx];
+  return (b && b.chord) || '';
+}
 
-/* ---------------- 音频（拨弦合成） ---------------- */
+/* ---------------- 音频（合成） ---------------- */
 let ac = null, recDest = null, master = null;
 function ensureAudio() {
   if (ac) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   ac = new AC();
-  master = ac.createGain();
-  master.gain.value = 0.75;
+  master = ac.createGain(); master.gain.value = 0.75;
   master.connect(ac.destination);
   recDest = ac.createMediaStreamDestination();
   master.connect(recDest);
@@ -165,8 +159,7 @@ function pluck(midi) {
   g.gain.linearRampToValueAtTime(0.22, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
   const lp = ac.createBiquadFilter(); lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(3000, t);
-  lp.frequency.exponentialRampToValueAtTime(700, t + 0.7);
+  lp.frequency.setValueAtTime(3000, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.7);
   const g2 = ac.createGain(); g2.gain.value = 0.32;
   o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(master);
   o1.start(t); o2.start(t); o1.stop(t + 1.2); o2.stop(t + 1.2);
@@ -189,19 +182,14 @@ const fretPos = (() => {
 })();
 const fretCenter = f => (fretPos[f - 1] + fretPos[f]) / 2;
 const stringY = s => FRET.y0 + s * FRET.gap;
-
 const TAB = { x0: 60, barW: 440, gap: 20, y0: 640, lineGap: 40 };
 const tabY = i => TAB.y0 + i * TAB.lineGap;
 
 /* ---------------- 绘制工具 ---------------- */
 function rr(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 function text(str, x, y, font, color, align = 'left', baseline = 'alphabetic') {
   ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = baseline;
@@ -214,10 +202,8 @@ function pill(x, y, w, h, fill, stroke) {
 }
 function panel(x, y, w, h, r = 26) {
   const t = T();
-  ctx.save();
-  ctx.shadowColor = t.shadow; ctx.shadowBlur = 25; ctx.shadowOffsetY = 8;
-  rr(x, y, w, h, r); ctx.fillStyle = t.panel; ctx.fill();
-  ctx.restore();
+  ctx.save(); ctx.shadowColor = t.shadow; ctx.shadowBlur = 25; ctx.shadowOffsetY = 8;
+  rr(x, y, w, h, r); ctx.fillStyle = t.panel; ctx.fill(); ctx.restore();
   rr(x, y, w, h, r); ctx.strokeStyle = t.panelLine; ctx.lineWidth = 2; ctx.stroke();
 }
 
@@ -226,21 +212,19 @@ function drawTopBar(barNo) {
   const t = T();
   panel(40, 20, 1840, 68, 24);
 
-  text(SCORE.title, 78, 68, 'bold 42px system-ui, -apple-system, "PingFang SC", sans-serif', t.ink);
-  const w = ctx.measureText(SCORE.title).width;
-  text(SCORE.sub, 78 + w + 16, 62, '500 22px system-ui, -apple-system, "PingFang SC", sans-serif', t.dim);
+  text(S.title || '未命名', 78, 68, 'bold 40px system-ui, -apple-system, "PingFang SC", sans-serif', t.ink);
+  const w = ctx.measureText(S.title || '未命名').width;
+  if (S.sub) text(S.sub, 78 + w + 16, 62, '500 22px system-ui, -apple-system', t.dim);
 
-  // 小节
   text('小节', 520, 62, '400 18px system-ui', t.dim);
-  const tail = '/ ' + SCORE.totalBars;
+  const tail = '/ ' + S.bars.length;
   ctx.font = '400 18px ui-monospace, Menlo, monospace';
   const tw = ctx.measureText(tail).width;
   text(tail, 720, 64, '400 18px ui-monospace, Menlo, monospace', t.faint, 'right');
   text(String(barNo).padStart(2, '0'), 720 - tw - 10, 66, 'bold 30px ui-monospace, Menlo, monospace', t.ink, 'right');
 
-  // 档位 chips
   const cx0 = 860, cw = 118, ch = 44, cy = 32;
-  LEVELS.forEach((L, i) => {
+  M.LEVELS.forEach((L, i) => {
     const x = cx0 + i * (cw + 8);
     const active = L.id === level;
     pill(x, cy, cw, ch, active ? t.blue : 'transparent', active ? t.blue : t.panelLine);
@@ -249,7 +233,6 @@ function drawTopBar(barNo) {
     hit(x, cy, cw, ch, 'level:' + L.id);
   });
 
-  // 导入 / 导出 / 主题
   pill(1370, 32, 150, 44, 'transparent', t.panelLine);
   text('＋ 导入', 1445, 60, '500 19px system-ui', t.ink, 'center');
   hit(1370, 32, 150, 44, 'import');
@@ -261,23 +244,19 @@ function drawTopBar(barNo) {
   pill(1674, 32, 100, 44, 'transparent', t.panelLine);
   text(themeName === 'light' ? '☾' : '☀', 1724, 60, '500 20px system-ui', t.ink, 'center');
   hit(1674, 32, 100, 44, 'theme');
-
 }
 
 /* ---------------- 指板 ---------------- */
 function drawFretboard(activeNotes, chordName) {
   const t = T();
   panel(60, 118, 1300, 356, 26);
-
   const top = stringY(0) - 30, bot = stringY(5) + 30;
 
-  // 品位线
   for (let f = 1; f <= FRET.count; f++) {
     ctx.strokeStyle = t.panelLine; ctx.lineWidth = f === 12 ? 4 : 2;
     ctx.beginPath(); ctx.moveTo(fretPos[f], top); ctx.lineTo(fretPos[f], bot); ctx.stroke();
     text(String(f), fretCenter(f), top - 12, '500 16px ui-monospace', t.faint, 'center');
   }
-  // 品记
   [3, 5, 7, 9, 15].forEach(f => {
     ctx.beginPath(); ctx.arc(fretCenter(f), (stringY(2) + stringY(3)) / 2, 7, 0, Math.PI * 2);
     ctx.fillStyle = t.panelLine; ctx.fill();
@@ -285,47 +264,46 @@ function drawFretboard(activeNotes, chordName) {
   ctx.beginPath(); ctx.arc(fretCenter(12), stringY(1), 7, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(fretCenter(12), stringY(4), 7, 0, Math.PI * 2); ctx.fill();
 
-  // 琴枕
   ctx.strokeStyle = t.ink; ctx.lineWidth = 7; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(FRET.nutX, top); ctx.lineTo(FRET.nutX, bot); ctx.stroke();
   ctx.lineCap = 'butt';
 
-  // 弦
   for (let s = 0; s < 6; s++) {
     ctx.strokeStyle = t.string; ctx.lineWidth = 1.2 + s * 0.6;
     ctx.beginPath(); ctx.moveTo(FRET.x0, stringY(s)); ctx.lineTo(FRET.nutX, stringY(s)); ctx.stroke();
   }
 
-  // 和弦手型（淡）
-  if (chordName && SHAPES[chordName]) {
-    const frets = SHAPES[chordName], fingers = FINGERS[chordName];
-    frets.forEach((f, s) => {
+  // 和弦手型淡底（只对认识的库内和弦）
+  const shape = chordName && M.SHAPES[chordName];
+  if (shape) {
+    const fingers = M.FINGERS[chordName];
+    shape.forEach((f, si) => {
       if (f <= 0) return;
-      if (activeNotes.some(n => n.string === s && n.fret === f)) return;
-      const x = fretCenter(f), y = stringY(s);
+      if (activeNotes.some(n => n.string === si + 1 && n.fret === f)) return;
+      const x = fretCenter(f), y = stringY(si);
       ctx.beginPath(); ctx.arc(x, y, 19, 0, Math.PI * 2);
       ctx.fillStyle = t.soft; ctx.fill();
       ctx.strokeStyle = t.panelLine; ctx.lineWidth = 1.6; ctx.stroke();
-      text(String(fingers[s]), x, y + 6, 'bold 18px ui-monospace', t.faint, 'center');
+      text(String(fingers[si] || ''), x, y + 6, 'bold 18px ui-monospace', t.faint, 'center');
     });
   }
 
-  // 当前拍按弦点
   if (activeNotes.length) {
     const cx = activeNotes.reduce((a, n) => a + fretCenter(Math.max(n.fret, 1)), 0) / activeNotes.length;
-    const cy = activeNotes.reduce((a, n) => a + stringY(n.string), 0) / activeNotes.length;
+    const cy = activeNotes.reduce((a, n) => a + stringY(n.string - 1), 0) / activeNotes.length;
     const r = ctx.createRadialGradient(cx, cy, 4, cx, cy, 170);
     r.addColorStop(0, t.soft); r.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = r; ctx.beginPath(); ctx.arc(cx, cy, 170, 0, Math.PI * 2); ctx.fill();
   }
-  for (const n of activeNotes) {
-    const x = n.fret === 0 ? FRET.nutX - 20 : fretCenter(Math.max(n.fret, 1));
-    const y = stringY(n.string);
+  activeNotes.forEach((n, i) => {
+    const x = n.fret === 0 ? FRET.nutX - 20 : fretCenter(Math.min(FRET.count, Math.max(1, n.fret)));
+    const y = stringY(n.string - 1);
     ctx.save(); ctx.shadowColor = t.glow; ctx.shadowBlur = 18;
     ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2);
     ctx.fillStyle = t.blue; ctx.fill(); ctx.restore();
-    text(String(n.fret === 0 ? '0' : n.finger), x, y + 7, 'bold 20px ui-monospace', '#fff', 'center');
-  }
+    const label = n.finger ? String(n.finger) : String(n.fret);
+    text(label, x, y + 7, 'bold 20px ui-monospace', '#fff', 'center');
+  });
 }
 
 /* ---------------- 和弦面板 ---------------- */
@@ -334,58 +312,56 @@ function drawChordPanel(chord, nextChord) {
   const x = 1380, y = 118, w = 500, h = 356;
   panel(x, y, w, h, 26);
 
-  text(chord, x + 28, y + 62, 'bold 40px system-ui, -apple-system', t.ink);
-  const cw = ctx.measureText(chord).width;
-  if (nextChord && nextChord !== chord) {
-    text('→ ' + nextChord, x + 42 + cw, y + 60, '500 24px system-ui', t.dim);
-  }
+  text(chord || '—', x + 28, y + 62, 'bold 40px system-ui, -apple-system', t.ink);
+  const cw = ctx.measureText(chord || '—').width;
+  if (nextChord && nextChord !== chord) text('→ ' + nextChord, x + 42 + cw, y + 60, '500 24px system-ui', t.dim);
 
-  // 和弦图
-  const gx = x + 40, gy = y + 104, dx = 42, dy = 38;
-  const frets = SHAPES[chord], fingers = FINGERS[chord];
-  const minFret = Math.min(...frets.filter(f => f > 0));
-  const start = minFret <= 1 ? 1 : minFret;
-  text(String(start), gx - 14, gy + 20, '500 18px ui-monospace', t.faint, 'right');
-  for (let i = 0; i <= 5; i++) {
-    ctx.strokeStyle = t.panelLine; ctx.lineWidth = i === 0 ? 4 : 1.5;
-    ctx.beginPath(); ctx.moveTo(gx + i * dx, gy); ctx.lineTo(gx + i * dx, gy + 4 * dy); ctx.stroke();
-  }
-  for (let j = 0; j <= 4; j++) {
-    ctx.beginPath(); ctx.moveTo(gx, gy + j * dy); ctx.lineTo(gx + 5 * dx, gy + j * dy); ctx.stroke();
-  }
-  for (let s = 0; s < 6; s++) {
-    const f = frets[s];
-    const px = gx + (5 - s) * dx;
-    if (f < 0) text('×', px, gy - 10, '500 18px ui-monospace', t.faint, 'center');
-    else if (f === 0) {
-      ctx.beginPath(); ctx.arc(px, gy - 14, 6, 0, Math.PI * 2);
-      ctx.strokeStyle = t.faint; ctx.lineWidth = 1.6; ctx.stroke();
-    } else {
-      const py = gy + (f - start) * dy + dy / 2;
-      ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2);
-      ctx.fillStyle = t.blue; ctx.fill();
-      text(String(fingers[s]), px, py + 5, 'bold 14px ui-monospace', '#fff', 'center');
+  const shape = chord ? M.SHAPES[chord] : null;
+  if (shape) {
+    const fingers = M.FINGERS[chord];
+    const gx = x + 40, gy = y + 104, dx = 42, dy = 38;
+    const minFret = Math.min(...shape.filter(f => f > 0));
+    const start = minFret <= 1 ? 1 : minFret;
+    text(String(start), gx - 14, gy + 20, '500 18px ui-monospace', t.faint, 'right');
+    for (let i = 0; i <= 5; i++) {
+      ctx.strokeStyle = t.panelLine; ctx.lineWidth = i === 0 ? 4 : 1.5;
+      ctx.beginPath(); ctx.moveTo(gx + i * dx, gy); ctx.lineTo(gx + i * dx, gy + 4 * dy); ctx.stroke();
     }
+    for (let j = 0; j <= 4; j++) {
+      ctx.beginPath(); ctx.moveTo(gx, gy + j * dy); ctx.lineTo(gx + 5 * dx, gy + j * dy); ctx.stroke();
+    }
+    for (let s = 0; s < 6; s++) {
+      const f = shape[s], px = gx + (5 - s) * dx;
+      if (f < 0) text('×', px, gy - 10, '500 18px ui-monospace', t.faint, 'center');
+      else if (f === 0) {
+        ctx.beginPath(); ctx.arc(px, gy - 14, 6, 0, Math.PI * 2);
+        ctx.strokeStyle = t.faint; ctx.lineWidth = 1.6; ctx.stroke();
+      } else {
+        const py = gy + (f - start) * dy + dy / 2;
+        ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2);
+        ctx.fillStyle = t.blue; ctx.fill();
+        text(String(fingers[s]), px, py + 5, 'bold 14px ui-monospace', '#fff', 'center');
+      }
+    }
+    const names = ['食指', '中指', '无名指', '小指'];
+    const byFinger = {};
+    for (let s = 5; s >= 0; s--) {
+      const fg = fingers[s];
+      if (fg > 0 && shape[s] > 0 && !byFinger[fg]) byFinger[fg] = { fg, s, f: shape[s] };
+    }
+    Object.values(byFinger).sort((a, b) => a.fg - b.fg).slice(0, 4).forEach((r, i) => {
+      const ly = y + 132 + i * 42;
+      ctx.beginPath(); ctx.arc(x + 300, ly - 6, 13, 0, Math.PI * 2);
+      ctx.fillStyle = t.blue; ctx.fill();
+      text(String(r.fg), x + 300, ly, 'bold 15px ui-monospace', '#fff', 'center');
+      text(names[r.fg - 1] || '', x + 322, ly, '400 18px system-ui', t.ink);
+      text(`${r.s + 1}弦 ${r.f}品`, x + 400, ly, '400 18px system-ui', t.dim);
+    });
+  } else {
+    text('（这份谱没有和弦标注）', x + 30, y + 130, '400 20px system-ui', t.dim);
   }
 
-  // 手指图例
-  const names = ['食指', '中指', '无名指', '小指'];
-  const byFinger = {};
-  for (let s = 5; s >= 0; s--) {
-    const fg = fingers[s];
-    if (fg > 0 && frets[s] > 0 && !byFinger[fg]) byFinger[fg] = { fg, s, f: frets[s] };
-  }
-  Object.values(byFinger).sort((a, b) => a.fg - b.fg).slice(0, 4).forEach((r, i) => {
-    const ly = y + 132 + i * 42;
-    ctx.beginPath(); ctx.arc(x + 300, ly - 6, 13, 0, Math.PI * 2);
-    ctx.fillStyle = t.blue; ctx.fill();
-    text(String(r.fg), x + 300, ly, 'bold 15px ui-monospace', '#fff', 'center');
-    text(names[r.fg - 1] || '', x + 322, ly, '400 18px system-ui', t.ink);
-    text(`${r.s + 1}弦 ${r.f}品`, x + 400, ly, '400 18px system-ui', t.dim);
-  });
-
-  // 当前档位说明
-  const L = LEVELS[level - 1];
+  const L = M.LEVELS[level - 1];
   text('L' + L.id + ' ' + L.name + ' · ' + L.desc, x + 30, y + h - 24, '400 17px system-ui', t.dim);
 }
 
@@ -393,17 +369,20 @@ function drawChordPanel(chord, nextChord) {
 function drawChordStrip(curBar, beatInBar) {
   const t = T();
   const first = curBar - (curBar % 4);
-  const bars = [0, 1, 2, 3].map(k => first + k).filter(b => b < BARS.length);
+  const bars = [0, 1, 2, 3].map(k => first + k).filter(b => b < S.bars.length);
   let x = 60;
   bars.forEach(bi => {
-    const bar = BARS[bi];
+    const bar = S.bars[bi];
     const seen = [];
-    bar.beats.forEach((c, i) => { if (!seen.length || seen[seen.length - 1].c !== c) seen.push({ c, i }); });
+    bar.beats.forEach((b, i) => {
+      const c = b.chord || '';
+      if (!seen.length || seen[seen.length - 1].c !== c) seen.push({ c, i });
+    });
     seen.forEach(({ c, i }) => {
-      const active = bi === curBar && beatInBar >= i && (i + 2 > beatInBar);
+      const active = bi === curBar && beatInBar >= i && beatInBar < i + 2;
       const w = 150;
       pill(x, 496, w, 44, active ? t.blue : 'transparent', active ? t.blue : t.panelLine);
-      text(c, x + w / 2, 524, '500 20px system-ui', active ? '#fff' : t.dim, 'center');
+      text(c || '—', x + w / 2, 524, '500 20px system-ui', active ? '#fff' : t.dim, 'center');
       x += w + 10;
     });
   });
@@ -413,17 +392,18 @@ function drawChordStrip(curBar, beatInBar) {
 function drawTab(curBar, curBeat) {
   const t = T();
   const first = curBar - (curBar % 4);
-  const bars = [0, 1, 2, 3].map(k => first + k).filter(b => b < BARS.length);
-
+  const bars = [0, 1, 2, 3].map(k => first + k).filter(b => b < S.bars.length);
   panel(40, 560, 1840, 382, 26);
 
   bars.forEach((bi, k) => {
     const bx = TAB.x0 + k * (TAB.barW + TAB.gap);
-    const bar = BARS[bi];
+    const bar = S.bars[bi];
 
     text(String(bar.no).padStart(2, '0'), bx, 602, '500 18px ui-monospace', t.faint);
-    text(bar.beats[0], bx + 34, 604, '500 22px system-ui', t.ink);
-    if (bar.beats[2] !== bar.beats[0]) text(bar.beats[2], bx + TAB.barW / 2 + 4, 604, '500 22px system-ui', t.ink);
+    const c0 = bar.beats[0] && bar.beats[0].chord;
+    const c2 = bar.beats[2] && bar.beats[2].chord;
+    if (c0) text(c0, bx + 34, 604, '500 22px system-ui', t.ink);
+    if (c2 && c2 !== c0) text(c2, bx + TAB.barW / 2 + 4, 604, '500 22px system-ui', t.ink);
 
     for (let i = 0; i < 6; i++) {
       ctx.strokeStyle = t.tabLine; ctx.lineWidth = 1.5;
@@ -433,9 +413,9 @@ function drawTab(curBar, curBeat) {
     ctx.beginPath(); ctx.moveTo(bx, tabY(0) - 8); ctx.lineTo(bx, tabY(5) + 8); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(bx + TAB.barW, tabY(0) - 8); ctx.lineTo(bx + TAB.barW, tabY(5) + 8); ctx.stroke();
 
-    for (let b = 0; b < BEATS_PER_BAR; b++) {
-      const cx = bx + TAB.barW * (b + 0.5) / BEATS_PER_BAR;
-      const isCur = (bi === curBar && b === curBeat);
+    for (let b = 0; b < beatsPerBar; b++) {
+      const cx = bx + TAB.barW * (b + 0.5) / beatsPerBar;
+      const isCur = bi === curBar && b === curBeat;
       const notes = notesFor(bi, b);
 
       if (isCur) {
@@ -451,7 +431,7 @@ function drawTab(curBar, curBeat) {
       }
 
       notes.forEach(n => {
-        const y = tabY(n.string) - 4;
+        const y = tabY(n.string - 1) - 4;
         ctx.fillStyle = themeName === 'light' ? 'rgba(253,251,247,0.92)' : 'rgba(6,14,20,0.9)';
         ctx.fillRect(cx - 15, y - 18, 30, 26);
         text(String(n.fret), cx, y, 'bold 22px ui-monospace, Menlo, monospace', isCur ? t.blue : t.ink, 'center');
@@ -460,7 +440,6 @@ function drawTab(curBar, curBeat) {
     }
   });
 
-  // 图例与状态
   text('1–4', 70, 922, '500 16px ui-monospace', t.blue);
   text('左手手指', 104, 922, '400 16px system-ui', t.dim);
   text('×', 206, 922, '500 16px ui-monospace', t.blue);
@@ -471,32 +450,25 @@ function drawTab(curBar, curBeat) {
   text('滑音', 384, 922, '400 16px system-ui', t.dim);
 
   const items = [
-    [SCORE.tuning, '400 17px system-ui', t.dim],
-    [SCORE.timeSig, '500 17px ui-monospace', t.dim],
-    ['♩= ' + Math.round(SCORE.bpm * state.speed) + ' BPM', '400 17px system-ui', t.dim],
+    [S.timeSig || '4/4', '500 17px ui-monospace', t.dim],
+    ['♩= ' + Math.round(S.bpm * state.speed) + ' BPM', '400 17px system-ui', t.dim],
   ];
   let sx = 1852;
   items.forEach(([str, font, col], i) => {
     text(str, sx, 922, font, col, 'right');
     ctx.font = font; sx -= ctx.measureText(str).width;
-    if (i < items.length - 1) {
-      sx -= 18;
-      text('|', sx + 2, 922, '400 16px system-ui', t.faint, 'left');
-      sx -= 12;
-    }
+    if (i < items.length - 1) { sx -= 18; text('|', sx + 2, 922, '400 16px system-ui', t.faint, 'left'); sx -= 12; }
   });
 }
 
-/* ---------------- 底部控制条 ---------------- */
+/* ---------------- 底栏 ---------------- */
 function drawBottomBar() {
   const t = T();
   panel(40, 950, 1840, 92, 30);
 
-  // 播放键 76px 正圆
   const px = 118, py = 996, r = 38;
   ctx.save(); ctx.shadowColor = t.glow; ctx.shadowBlur = state.playing ? 26 : 8;
-  ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
-  ctx.fillStyle = t.blue; ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fillStyle = t.blue; ctx.fill(); ctx.restore();
   if (state.playing) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(px - 12, py - 14, 8, 28);
@@ -507,37 +479,32 @@ function drawBottomBar() {
   }
   hit(px - r, py - r, r * 2, r * 2, 'play');
 
-  // 上一小节 / 下一小节
-  [[210, '⏮'], [288, '⏭']].forEach(([x, sym], i) => {
+  [[210, 'prevBar'], [288, 'nextBar']].forEach(([x, action], i) => {
     const cx = x + 22, cy = py;
     ctx.fillStyle = t.dim;
     ctx.beginPath();
     if (i === 0) { ctx.moveTo(cx + 10, cy - 12); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx + 10, cy + 12); }
     else { ctx.moveTo(cx - 10, cy - 12); ctx.lineTo(cx + 8, cy); ctx.lineTo(cx - 10, cy + 12); }
     ctx.closePath(); ctx.fill();
-    hit(x, py - 30, 48, 60, i === 0 ? 'prevBar' : 'nextBar');
+    hit(x, py - 30, 48, 60, action);
   });
 
-  // 进度条
   const bx0 = 350, bx1 = 1330, by = py;
   rr(bx0, by - 4, bx1 - bx0, 8, 4); ctx.fillStyle = t.panelLine; ctx.fill();
-  const prog = state.beat / TOTAL_BEATS;
+  const prog = Math.min(1, state.beat / Math.max(1, totalBeats()));
   rr(bx0, by - 4, Math.max(8, (bx1 - bx0) * prog), 8, 4); ctx.fillStyle = t.blue; ctx.fill();
   ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * prog, by, 12, 0, Math.PI * 2);
   ctx.fillStyle = t.ink; ctx.fill();
   hit(bx0, by - 26, bx1 - bx0, 52, 'seek');
 
-  // 变速
   pill(1360, py - 22, 118, 44, 'transparent', t.panelLine);
   text(state.speed.toFixed(2) + '×', 1419, py + 8, '600 19px ui-monospace', t.ink, 'center');
   hit(1360, py - 22, 118, 44, 'speed');
 
-  // 单小节循环
   pill(1492, py - 22, 190, 44, state.loopBar ? t.soft : 'transparent', state.loopBar ? t.blue : t.panelLine);
   text(state.loopBar ? '单小节循环 ✓' : '单小节循环', 1587, py + 8, '500 18px system-ui', state.loopBar ? t.blue : t.dim, 'center');
   hit(1492, py - 22, 190, 44, 'loop');
 
-  // 档位循环按钮
   pill(1696, py - 22, 150, 44, 'transparent', t.panelLine);
   text('换档位', 1771, py + 8, '500 18px system-ui', t.ink, 'center');
   hit(1696, py - 22, 150, 44, 'level:cycle');
@@ -552,16 +519,19 @@ function draw() {
   g.addColorStop(0, t.bgA); g.addColorStop(1, t.bgB);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
 
-  const gb = Math.min(state.beat, TOTAL_BEATS - 0.001);
-  const barIdx = Math.floor(gb / BEATS_PER_BAR);
-  const beatInBar = Math.floor(gb % BEATS_PER_BAR);
-  const chord = BARS[barIdx].beats[beatInBar];
-  let nextChord = BARS[(barIdx + 1) % BARS.length].beats[0];
-  for (let i = beatInBar + 1; i < BEATS_PER_BAR; i++) {
-    if (BARS[barIdx].beats[i] !== chord) { nextChord = BARS[barIdx].beats[i]; break; }
+  const tb = Math.max(1, totalBeats());
+  const gb = Math.min(state.beat, tb - 0.001);
+  const barIdx = Math.min(S.bars.length - 1, Math.floor(gb / beatsPerBar));
+  const beatInBar = Math.floor(gb % beatsPerBar);
+  const chord = chordAt(barIdx, beatInBar);
+  let nextChord = '';
+  for (let i = beatInBar + 1; i < beatsPerBar; i++) {
+    const c = chordAt(barIdx, i);
+    if (c && c !== chord) { nextChord = c; break; }
   }
+  if (!nextChord && S.bars[barIdx + 1]) nextChord = chordAt(barIdx + 1, 0);
 
-  drawTopBar(BARS[barIdx].no);
+  drawTopBar(S.bars[barIdx].no || (barIdx + 1));
   drawFretboard(notesFor(barIdx, beatInBar), chord);
   drawChordPanel(chord, nextChord);
   drawChordStrip(barIdx, beatInBar);
@@ -584,18 +554,17 @@ function loop(ts) {
 
   if (state.playing) {
     const prev = state.beat;
-    state.beat += dt * (SCORE.bpm / 60) * state.speed;
-
+    state.beat += dt * (S.bpm / 60) * state.speed;
     if (Math.floor(state.beat) !== Math.floor(prev)) {
       if (state.loopBar) {
-        const barStart = Math.floor(prev / BEATS_PER_BAR) * BEATS_PER_BAR;
-        if (Math.floor(state.beat) >= barStart + BEATS_PER_BAR) state.beat = barStart;
-      } else if (state.beat >= TOTAL_BEATS) {
+        const barStart = Math.floor(prev / beatsPerBar) * beatsPerBar;
+        if (Math.floor(state.beat) >= barStart + beatsPerBar) state.beat = barStart;
+      } else if (state.beat >= totalBeats()) {
         state.beat = 0;
       }
       const idx = Math.floor(state.beat);
-      const bar = Math.min(Math.floor(idx / BEATS_PER_BAR), BARS.length - 1);
-      notesFor(bar, idx % BEATS_PER_BAR).forEach((n, i) => setTimeout(() => pluck(n.midi), i * 16));
+      const bar = Math.min(Math.floor(idx / beatsPerBar), S.bars.length - 1);
+      notesFor(bar, idx % beatsPerBar).forEach((n, i) => setTimeout(() => pluck(n.midi != null ? n.midi : 60), i * 16));
     }
   }
   draw();
@@ -603,8 +572,7 @@ function loop(ts) {
 }
 
 /* ---------------- 交互 ---------------- */
-function toast(msg) { state.toast = msg; state.toastUntil = performance.now() + 2200; }
-
+function toast(msg) { state.toast = msg; state.toastUntil = performance.now() + 2400; }
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
 
 function act(action, px) {
@@ -613,12 +581,11 @@ function act(action, px) {
     if (ac.state === 'suspended') ac.resume();
     state.playing = !state.playing;
   } else if (action === 'prevBar') {
-    state.beat = Math.max(0, (Math.floor(state.beat / BEATS_PER_BAR) - 1)) * BEATS_PER_BAR;
+    state.beat = Math.max(0, Math.floor(state.beat / beatsPerBar) - 1) * beatsPerBar;
   } else if (action === 'nextBar') {
-    state.beat = Math.min(BARS.length - 1, Math.floor(state.beat / BEATS_PER_BAR) + 1) * BEATS_PER_BAR;
-  } else if (action === 'loop') {
-    state.loopBar = !state.loopBar;
-  } else if (action === 'speed') {
+    state.beat = Math.min(S.bars.length - 1, Math.floor(state.beat / beatsPerBar) + 1) * beatsPerBar;
+  } else if (action === 'loop') state.loopBar = !state.loopBar;
+  else if (action === 'speed') {
     const i = SPEEDS.indexOf(state.speed);
     state.speed = SPEEDS[(i + 1) % SPEEDS.length];
   } else if (action === 'theme') {
@@ -627,17 +594,13 @@ function act(action, px) {
   } else if (action === 'seek') {
     const bx0 = 350, bx1 = 1330;
     const p = Math.min(1, Math.max(0, (px - bx0) / (bx1 - bx0)));
-    state.beat = p * TOTAL_BEATS;
+    state.beat = p * totalBeats();
   } else if (action.startsWith('level:')) {
     const v = action.slice(6);
-    if (v === 'cycle') level = (level % 4) + 1;
-    else level = parseInt(v, 10);
-    toast('L' + level + ' · ' + LEVELS[level - 1].name + ' — ' + LEVELS[level - 1].desc);
-  } else if (action === 'import') {
-    document.getElementById('file').click();
-  } else if (action === 'export') {
-    toggleRecord();
-  }
+    level = v === 'cycle' ? (level % 4) + 1 : parseInt(v, 10);
+    toast('L' + level + ' · ' + M.LEVELS[level - 1].name + ' — ' + M.LEVELS[level - 1].desc);
+  } else if (action === 'import') openMenu();
+  else if (action === 'export') toggleRecord();
 }
 
 cv.addEventListener('click', ev => {
@@ -648,61 +611,131 @@ cv.addEventListener('click', ev => {
   for (const h of hits) {
     if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { act(h.action, x); return; }
   }
-  // 点谱面任意拍跳转
   if (y > 600 && y < 900) {
-    const first = Math.floor(state.beat / BEATS_PER_BAR) - (Math.floor(state.beat / BEATS_PER_BAR) % 4);
+    const cur = Math.floor(state.beat / beatsPerBar);
+    const first = cur - (cur % 4);
     for (let k = 0; k < 4; k++) {
       const bx = TAB.x0 + k * (TAB.barW + TAB.gap);
-      if (x >= bx && x <= bx + TAB.barW && first + k < BARS.length) {
-        const b = Math.min(3, Math.floor((x - bx) / (TAB.barW / BEATS_PER_BAR)));
-        state.beat = (first + k) * BEATS_PER_BAR + b;
+      if (x >= bx && x <= bx + TAB.barW && first + k < S.bars.length) {
+        const b = Math.min(3, Math.floor((x - bx) / (TAB.barW / beatsPerBar)));
+        state.beat = (first + k) * beatsPerBar + b;
       }
     }
   }
 });
 
-/* 导入：P1 先支持 score.json，其余格式在 P2/P3/P5 接 */
-document.getElementById('file').addEventListener('change', ev => {
-  const f = ev.target.files && ev.target.files[0];
-  if (!f) return;
-  const name = f.name.toLowerCase();
-  if (name.endsWith('.json')) {
-    const fr = new FileReader();
-    fr.onload = () => {
-      try {
-        const data = JSON.parse(fr.result);
-        if (data && Array.isArray(data.bars)) { toast('已载入 ' + f.name + '（' + data.bars.length + ' 小节）'); loadScore(data); }
-        else toast('不是合法的 score.json');
-      } catch (e) { toast('JSON 解析失败'); }
-    };
-    fr.readAsText(f);
-  } else if (/\.(png|jpe?g|webp|heic|bmp)$/.test(name)) {
-    toast('图片谱识别在 P3 接（本地 CV）');
-  } else if (/\.(mp3|wav|m4a|flac|ogg|aac|opus)$/.test(name)) {
-    toast('音频扒谱在 P5 接（Actions / 局域网服务）');
-  } else {
-    toast('该格式在 P2 接（alphaTab：gp / musicxml / midi）');
+/* ---------------- 菜单 ---------------- */
+const menu = document.getElementById('menu');
+const menuList = document.getElementById('menuList');
+const menuServer = document.getElementById('menuServer');
+const serverInput = document.getElementById('serverInput');
+
+function openMenu() {
+  menu.classList.remove('hide');
+  menuList.classList.remove('hide');
+  menuServer.classList.add('hide');
+}
+function closeMenu() { menu.classList.add('hide'); }
+
+menu.addEventListener('click', ev => {
+  const act0 = ev.target.closest('[data-act]');
+  if (ev.target === menu) return closeMenu();
+  if (!act0) return;
+  const a = act0.getAttribute('data-act');
+  if (a === 'close') closeMenu();
+  else if (a === 'back') { menuServer.classList.add('hide'); menuList.classList.remove('hide'); }
+  else if (a === 'img') document.getElementById('fileImg').click();
+  else if (a === 'score') document.getElementById('fileScore').click();
+  else if (a === 'audio') document.getElementById('fileAudio').click();
+  else if (a === 'server') {
+    menuList.classList.add('hide');
+    menuServer.classList.remove('hide');
+    serverInput.value = localStorage.getItem('gtm_server') || '';
   }
-  ev.target.value = '';
+});
+document.getElementById('serverSave').addEventListener('click', () => {
+  localStorage.setItem('gtm_server', serverInput.value.trim().replace(/\/$/, ''));
+  closeMenu(); toast('已保存服务地址');
+});
+document.getElementById('serverClear').addEventListener('click', () => {
+  localStorage.removeItem('gtm_server'); serverInput.value = ''; toast('已清空');
 });
 
-function loadScore(data) {
-  // 最小可用的 score.json 装载：小节 + 每拍音符
-  SCORE.title = data.title || SCORE.title;
-  SCORE.bpm = data.bpm || SCORE.bpm;
-  SCORE.totalBars = data.bars.length;
-  BARS.length = 0;
-  data.bars.forEach((b, i) => {
-    BARS.push({
-      no: b.no || (i + 1),
-      beats: [0, 1, 2, 3].map(k => (b.chords && b.chords[k]) || (b.chords && b.chords[0]) || '—'),
-      _raw: b.beats,
-    });
-  });
-  state.beat = 0;
+/* ---------------- 导入流程 ---------------- */
+const busy = document.getElementById('busy');
+function setBusy(txt) {
+  if (!txt) { busy.classList.add('hide'); return; }
+  busy.textContent = txt; busy.classList.remove('hide');
 }
 
-/* 录制导出 webm */
+function applyScore(sc, msg) {
+  S = sc;
+  state.beat = 0;
+  state.playing = false;
+  toast(msg || ('已载入：' + (sc.title || '未命名')));
+}
+
+document.getElementById('fileScore').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  setBusy('解析 ' + f.name + ' …');
+  try {
+    const sc = await Importers.importFile(f);
+    applyScore(sc, '已载入 ' + f.name + '（' + sc.bars.length + ' 小节）');
+  } catch (e) {
+    toast('导入失败：' + (e && e.message ? e.message : e));
+  }
+  setBusy('');
+  closeMenu();
+});
+
+document.getElementById('fileImg').addEventListener('change', ev => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  setBusy('识别图片…');
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const sc = OCR.ocrTabImage(img);
+      applyScore(sc, '识别完成：' + sc._ocr.blobs + ' 个音（低置信 ' + sc._ocr.low + '）');
+    } catch (e) {
+      toast('识别失败：' + (e && e.message ? e.message : e));
+    }
+    setBusy(''); URL.revokeObjectURL(img.src); closeMenu();
+  };
+  img.onerror = () => { setBusy(''); toast('图片打不开'); };
+  img.src = URL.createObjectURL(f);
+});
+
+document.getElementById('fileAudio').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  const srv = (localStorage.getItem('gtm_server') || '').replace(/\/$/, '');
+  if (!srv) {
+    setBusy('');
+    toast('先在「扒谱服务地址」里填服务器，或走 GitHub Actions');
+    closeMenu();
+    return;
+  }
+  setBusy('上传 ' + f.name + ' 扒谱中…');
+  try {
+    const fd = new FormData();
+    fd.append('file', f);
+    const res = await fetch(srv + '/transcribe', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const sc = await res.json();
+    applyScore(sc, '扒谱完成：' + sc.bars.length + ' 小节');
+  } catch (e) {
+    toast('扒谱失败：' + (e && e.message ? e.message : e));
+  }
+  setBusy('');
+  closeMenu();
+});
+
+/* 录制导出 */
 let recorder = null;
 function toggleRecord() {
   if (recorder && recorder.state === 'recording') { recorder.stop(); return; }

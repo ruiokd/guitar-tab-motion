@@ -12,10 +12,10 @@
 - 步骤 2 ✅ 仓库骨架：README / LICENSE / .gitignore / manifest / sw.js / icon.svg / Pages 工作流 / score.schema.json，2 个 commit
 - 步骤 3 ✅ 已上线：3 个 commit 推到 `ruiokd/guitar-tab-motion`，Pages（Actions 方式）构建成功，https://ruiokd.github.io/guitar-tab-motion/ 返回 200；临时 classic PAT 已删除（验证 401）
 - 步骤 4 ✅ P1 横屏：1920×1080 画布；顶栏（标题/小节/L1–L4 chips/导入/导出/主题）、指板、和弦面板 + 和弦条、四小节六线谱、底部控制条；旧竖屏存 legacy/portrait.html；APK 改 landscape 重打（45KB）
-- 步骤 5 ⬜ P2：文件谱导入（alphaTab 读 gp/musicxml + ASCII tab 解析）
-- 步骤 6 ⬜ P3：图片六线谱 OCR（本地纯 CV）+ 对照校对界面
-- 步骤 7 ⬜ P4：arrange(L1..L4) 分级编配（同曲多档，见 PLAN-v2 §二）
-- 步骤 8 ⬜ P5：音频扒谱——GitHub Actions（inbox/ → scores/ 回传）或局域网 FastAPI（Demucs+BasicPitch+Viterbi）
+- 步骤 5 ✅ P2 文件导入：`web/js/importers.js`（MusicXML / MIDI / ASCII 六线谱 / score.json）+ 通用 score 模型 + assignFrets；`.gp*` 未接
+- 步骤 6 🟡 P3 图片 OCR：`web/js/ocr.js` 纯前端（弦线投影 + 模板数字）——合成图 4/4 正确(0.87–0.93)，整屏截图不可靠；待做：剪裁预处理 / 校对界面
+- 步骤 7 ✅ P4 编配档位：`Model.arrangeNotes` 已通用化（任意导入谱都能切 L1–L4）
+- 步骤 8 🟡 P5 音频扒谱：`server/transcribe.py`（demucs 可选 + basic-pitch + 拍点量化 + assign_frets）、`server/app.py`（FastAPI /transcribe）、`.github/workflows/transcribe.yml`（inbox→scores 自动 commit）——代码写完，未在本机跑过（无依赖/无 GPU）
 - 步骤 5 ⬜ M3：扒谱后端（Demucs htdemucs_6s → Basic Pitch → Viterbi 指法 → score.json）
 - 步骤 6 🟡 APK ✅ 已出：`dist/guitar-tab-motion.apk`（41KB，无权限，离线 WebView 壳，竖屏锁定）；构建脚本 `android/build_apk.sh`（aapt+javac+dx+apksigner，无 Gradle）
 - 步骤 7 ⬜ M4：1080×1920 60fps 成片导出

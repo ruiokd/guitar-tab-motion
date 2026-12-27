@@ -25,6 +25,39 @@ bash android/build_apk.sh     # 重新构建 → dist/guitar-tab-motion.apk
 
 壳子是 `android/src/com/littlecodesauce/guitartab/MainActivity.java`：一个 WebView 加载 `assets/index.html`（就是 `web/index.html` 同一份文件），竖屏锁定、深色状态栏、不缩放。包名 `com.littlecodesauce.guitartab`，桌面名「指弹谱」。
 
+
+## 导入格式
+
+顶栏 `＋ 导入` 三格：
+
+| 入口 | 吃什么 | 怎么处理 |
+|---|---|---|
+| 图片谱 | 六线谱截图 / 扫描件 | `web/js/ocr.js` 纯前端：灰度→二值→找 6 条弦线→小节线→数字模板匹配→量化到拍 |
+| 谱面文件 | `.json` `.musicxml` `.xml` `.mid` `.midi` `.txt` `.tab` | `web/js/importers.js`：MusicXML / MIDI / ASCII 六线谱各自解析，统一成 score 对象；只有音高的再走 `assignFrets` 定弦品 |
+| 音频 | mp3 / wav / m4a / flac / ogg | 发给扒谱服务（下）或 GitHub Actions |
+
+（`.gp3–.gpx` 暂未接，需要在线 alphaTab，后续补。）
+
+## 音频扒谱：两条路
+
+**A. 局域网服务（最快）**
+
+```bash
+cd server && pip install -r requirements.txt
+uvicorn app:app --host 0.0.0.0 --port 8000      # 电脑 / 旧手机
+```
+App → `＋ 导入` → `扒谱服务地址` 填 `http://<内网IP>:8000` → 选音频 → 返回 score 直接播。
+
+**B. GitHub Actions（不用自己电脑）**
+
+把音频丢进仓库 `inbox/`（网页或 API 都行）→ `Transcribe inbox` workflow 跑
+`Demucs(可选) → Basic Pitch → 拍点量化 → 指法 → scores/<名字>.json` 并自动 commit 回仓库。
+
+流水线代码见 `server/transcribe.py`，CLI 也能单跑：
+```bash
+python3 server/transcribe.py song.mp3 -o scores/song.json [--demucs]
+```
+
 ## 跑起来
 
 ```bash
